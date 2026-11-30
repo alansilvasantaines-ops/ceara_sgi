@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
       POSTGRES_DB: ${POSTGRES_DB:-sgi_ceara}
       TZ: America/Fortaleza
-    ports: ["5434:5432"]
+    ports: ["5435:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -29,17 +29,20 @@ services:
       retries: 10
 
   minio:
-    image: minio/minio:latest
+    # minio/minio saiu do Docker Hub e do quay.io; bitnamilegacy/minio e o mesmo servidor MinIO
+    # (RELEASE 2025-05-24) empacotado pela Bitnami. O entrypoint dela ja sobe o servidor e o
+    # console na 9001, por isso nao ha `command`; os dados ficam em /bitnami/minio/data.
+    image: bitnamilegacy/minio:latest
     container_name: sgi-minio
-    command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY:-sgi}
       MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-change-me}
+      MINIO_DEFAULT_BUCKETS: ${S3_BUCKET:-sgi-ceara}
     ports: ["9000:9000", "9001:9001"]
     volumes:
-      - miniodata:/data
+      - miniodata:/bitnami/minio/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/minio/health/live"]
       interval: 10s
       timeout: 5s
       retries: 10
