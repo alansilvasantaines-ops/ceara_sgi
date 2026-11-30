@@ -9,7 +9,7 @@ import { Card, CardCorpo, CardTitulo } from '../../design-system/components/Card
 import { Campo, classeControle } from '../../design-system/components/Campo';
 import { Table, Tbody, Td, Th, Thead, Tr } from '../../design-system/components/Table';
 import { moeda } from './tipos';
-import { RegistrarProposta } from './RegistrarProposta';
+import { RegistrarProposta, STATUS_QUE_ACEITAM_CORRECAO } from './RegistrarProposta';
 import { EvidenciasDaCotacao } from './EvidenciasDaCotacao';
 import {
   itensDoLote,
@@ -110,7 +110,17 @@ export function DetalheLote() {
 
       {aba === 'cotacoes' && <AbaCotacoes lote={dados} minimas={minimas} aoErrar={setErro} />}
       {aba === 'mapa' && <AbaMapa lote={dados} aoErrar={setErro} />}
-      {aba === 'pedido' && <AbaPedido lote={dados} aoErrar={setErro} aoAtualizar={() => cliente.invalidateQueries({ queryKey: ['compras', 'lote', id] })} />}
+      {aba === 'pedido' && (
+        <AbaPedido
+          lote={dados}
+          aoErrar={setErro}
+          aoAtualizar={() => cliente.invalidateQueries({ queryKey: ['compras', 'lote', id] })}
+          aoIrParaMapa={() => {
+            setErro(null);
+            setAba('mapa');
+          }}
+        />
+      )}
       {aba === 'fiscal' && <AbaFiscal lote={dados} aoErrar={setErro} aoAtualizar={() => cliente.invalidateQueries({ queryKey: ['compras', 'lote', id] })} />}
     </div>
   );
@@ -130,6 +140,8 @@ function AbaCotacoes({
   const cliente = useQueryClient();
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [respondendo, setRespondendo] = useState<Cotacao | null>(null);
+  const [corrigindo, setCorrigindo] = useState(false);
+  const aceitaCorrecao = STATUS_QUE_ACEITAM_CORRECAO.has(lote.status);
   const [vendoEvidencias, setVendoEvidencias] = useState<string | null>(null);
 
   const fornecedores = useQuery({
@@ -282,8 +294,27 @@ function AbaCotacoes({
                     </Td>
                     <Td>
                       {!c.respondidaEm && !c.recusada && (
-                        <Button tamanho="sm" variante="secundario" onClick={() => setRespondendo(c)}>
+                        <Button
+                          tamanho="sm"
+                          variante="secundario"
+                          onClick={() => {
+                            setCorrigindo(false);
+                            setRespondendo(c);
+                          }}
+                        >
                           Registrar proposta
+                        </Button>
+                      )}
+                      {c.respondidaEm && !c.recusada && aceitaCorrecao && (
+                        <Button
+                          tamanho="sm"
+                          variante="secundario"
+                          onClick={() => {
+                            setCorrigindo(true);
+                            setRespondendo(c);
+                          }}
+                        >
+                          Corrigir
                         </Button>
                       )}
                     </Td>
@@ -305,7 +336,13 @@ function AbaCotacoes({
 
           {respondendo && (
             <div className="mt-4">
-              <RegistrarProposta lote={lote} cotacao={respondendo} aoConcluir={() => setRespondendo(null)} />
+              <RegistrarProposta
+                key={`${respondendo.id}-${corrigindo ? 'correcao' : 'resposta'}`}
+                lote={lote}
+                cotacao={respondendo}
+                corrigindo={corrigindo}
+                aoConcluir={() => setRespondendo(null)}
+              />
             </div>
           )}
         </CardCorpo>
@@ -673,10 +710,12 @@ function AbaPedido({
   lote,
   aoErrar,
   aoAtualizar,
+  aoIrParaMapa,
 }: {
   lote: LoteDetalhado;
   aoErrar: (e: string | null) => void;
   aoAtualizar: () => void;
+  aoIrParaMapa: () => void;
 }) {
   const [dataPrometida, setDataPrometida] = useState('');
 
@@ -705,14 +744,27 @@ function AbaPedido({
       <Card>
         <CardTitulo
           acao={
-            <Button tamanho="sm" carregando={submeter.isPending} onClick={() => submeter.mutate()}>
-              Submeter a alcada
-            </Button>
+            lote.status === 'MAPA_PRONTO' ? (
+              <Button tamanho="sm" carregando={submeter.isPending} onClick={() => submeter.mutate()}>
+                Submeter a alcada
+              </Button>
+            ) : undefined
           }
         >
           Aprovacao
         </CardTitulo>
         <CardCorpo>
+          {(lote.status === 'EM_COTACAO' || lote.status === 'EM_RENEGOCIACAO') && lote.aprovacoes.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border-l-4 border-ceara-ouro bg-ceara-nevoa px-4 py-3">
+              <p className="text-corpo text-ceara-texto">
+                Para voltar a aprovacao, gere o mapa de novo com as cotacoes atuais — o mapa anterior usou os
+                precos de antes da correcao. Depois de gerado, o botao <strong>Submeter a alcada</strong> aparece aqui.
+              </p>
+              <Button tamanho="sm" variante="secundario" onClick={aoIrParaMapa}>
+                Ir para Mapa e savings
+              </Button>
+            </div>
+          )}
           {lote.aprovacoes.length > 0 ? (
             <Table>
               <Thead>
@@ -872,6 +924,11 @@ function AbaFiscal({
             Nada recebido ainda. A conferencia fisica e registrada pelo almoxarifado, com o three-way match entre
             pedido, {documento} e o que chegou. Depois dela, a nota entra por aqui.
           </p>
+          {lote.pedidos.length > 0 && (
+            <Link to="/compras/recebimento" className="mt-2 inline-block text-corpo font-medium text-ceara-azul hover:underline">
+              Abrir a tela de recebimento
+            </Link>
+          )}
         </CardCorpo>
       </Card>
     );
@@ -977,7 +1034,7 @@ function DadoFiscal({ rotulo, valor }: { rotulo: string; valor: string }) {
 }
 
 /** Arquivos da nota: DANFE, XML, NFS-e ou a foto da nota em papel. */
-function NotasAnexadas({
+export function NotasAnexadas({
   recebimentoId,
   documento,
   aoErrar,
@@ -1069,7 +1126,7 @@ function paraBase64(arquivo: File): Promise<string> {
   });
 }
 
-function LancarEntradaFiscal({
+export function LancarEntradaFiscal({
   recebimentoId,
   documento,
   ehServico,
@@ -1082,7 +1139,8 @@ function LancarEntradaFiscal({
   ehServico: boolean;
   nfNumeroAtual: string | null;
   aoErrar: (e: string | null) => void;
-  aoAtualizar: () => void;
+  /** recebe o que o servidor disse do encerramento: a tela conta se o processo fechou ou o que falta */
+  aoAtualizar: (encerrado?: { ok: boolean; motivo: string | null }) => void;
 }) {
   const [nfNumero, setNfNumero] = useState(nfNumeroAtual ?? '');
   const [nfChave, setNfChave] = useState('');
@@ -1090,15 +1148,15 @@ function LancarEntradaFiscal({
 
   const lancar = useMutation({
     mutationFn: () =>
-      post(`/compras/recebimentos/${recebimentoId}/entrada-fiscal`, {
+      post<{ encerrado: { ok: boolean; motivo: string | null } }>(`/compras/recebimentos/${recebimentoId}/entrada-fiscal`, {
         nfNumero: nfNumero.trim(),
         // NFS-e nao tem chave; mandar string vazia seria mandar um campo que o servidor recusa
         nfChave: ehServico ? null : nfChave.trim() || null,
         vencimento,
       }),
-    onSuccess: () => {
+    onSuccess: (resposta) => {
       aoErrar(null);
-      aoAtualizar();
+      aoAtualizar(resposta.encerrado);
     },
     onError: (falha) => aoErrar(falha instanceof ApiError ? falha.erro.mensagem : 'Falha ao lancar a entrada fiscal.'),
   });

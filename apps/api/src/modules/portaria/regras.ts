@@ -2,7 +2,7 @@ import { Decimal, dinheiro, type ValorMonetario } from '../../core/money.js';
 import type { TipoAcesso } from './state-machine.js';
 
 /**
- * Regras da guarita (secao 14.3). Modulo puro: recebe o estado, devolve decisao.
+ * Regras da guarita (secao 15). Modulo puro: recebe o estado, devolve decisao.
  *
  * A guarita nao improvisa. Quem barra e a regra escrita aqui, com motivo registrado -
  * porteiro nao deve ter que decidir sozinho quem entra, nem responder por isso depois.
@@ -166,7 +166,7 @@ export function permanenciaEmMinutos(abertoEm: Date | null, fechadoEm: Date | nu
 export type EstadoPermanencia = 'NORMAL' | 'ATENCAO' | 'EXCEDIDA';
 
 /**
- * Alerta de permanencia longa (secao 14.3). Visitante que entrou de manha e nao saiu
+ * Alerta de permanencia longa (secao 15). Visitante que entrou de manha e nao saiu
  * ate a noite e, quase sempre, saida que ninguem registrou - e o patio deixa de valer.
  */
 export function avaliarPermanencia(

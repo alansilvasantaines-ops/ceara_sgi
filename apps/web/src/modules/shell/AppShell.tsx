@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  BatteryCharging, BookMarked, Boxes, Building2, CircleDot, ClipboardCheck, DoorOpen, Droplet,
-  Droplets, FileText, Gauge, Inbox, LayoutDashboard, LogOut, Menu, Search,
+  BarChart3, BatteryCharging, BookMarked, PackageCheck, Boxes, Building2, CircleDot, ClipboardCheck, DoorOpen, Droplet,
+  Droplets, FileText, Gauge, Tags, Scale, Inbox, LayoutDashboard, LogOut, Menu, Search,
   ShieldCheck, Stamp, Sunrise, TrendingUp, Truck, Users, Wrench, X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -24,6 +24,12 @@ const MENU: ItemMenu[] = [
   { para: '/solicitacoes', rotulo: 'Solicitacoes', Icone: FileText, permissao: 'solicitacao:consultar' },
   { para: '/triagem', rotulo: 'Triagem', Icone: Inbox, permissao: 'solicitacao:triar' },
   { para: '/compras', rotulo: 'Compras', Icone: ClipboardCheck, permissao: 'lote:consultar' },
+  // almoxarife e fiscal nao operam o painel de lotes: o recebimento precisa de entrada propria
+  { para: '/compras/recebimento', rotulo: 'Recebimento', Icone: PackageCheck, permissao: 'pedido:consultar' },
+  { para: '/compras/relatorios', rotulo: 'Relatorios de compras', Icone: BarChart3, permissao: 'relatorio:operacional' },
+  // comercial: o promotor registra, o supervisor valida, o gestor ve a rede (secao 15)
+  { para: '/comercial/pesquisa-precos', rotulo: 'Pesquisa de mercado', Icone: Tags, permissao: 'pesquisa_preco:consultar' },
+  { para: '/comercial/pesquisa-precos/relatorio', rotulo: 'Comparativo de precos', Icone: Scale, permissao: 'relatorio:comercial' },
   { para: '/aprovacoes', rotulo: 'Aprovacoes', Icone: Stamp, permissao: 'lote:aprovar' },
   { para: '/frota', rotulo: 'Frota', Icone: Truck, permissao: 'veiculo:gerenciar' },
   { para: '/portaria', rotulo: 'Portaria', Icone: DoorOpen, qualquerPermissao: ['portaria:operar', 'portaria:consultar'] },
@@ -124,20 +130,24 @@ function ItemMenuLink({
   aoNavegar?: () => void;
 }) {
   const { para, rotulo, Icone } = item;
+  const { pathname } = useLocation();
+  // "/compras" nao acende quando a rota pertence a um item mais especifico, como "/compras/recebimento"
+  const deOutroItem = MENU.some((m) => m.para !== para && m.para.startsWith(`${para}/`) && pathname.startsWith(m.para));
   return (
     <NavLink
       to={para}
       end={para === '/'}
       onClick={aoNavegar}
-      className={({ isActive }) =>
-        cn(
+      className={({ isActive: ativo }) => {
+        const isActive = ativo && !deOutroItem;
+        return cn(
           // alvo de toque de 44px: no patio se opera de luva, com o celular na mao
           'flex min-h-[44px] items-center gap-3 border-l-[3px] px-5 py-2.5 text-corpo transition-colors',
           isActive
             ? 'border-l-ceara-ouro bg-white/10 font-medium text-white'
             : 'border-l-transparent text-white/80 hover:bg-white/5',
-        )
-      }
+        );
+      }}
     >
       <Icone size={18} aria-hidden />
       {rotulo}

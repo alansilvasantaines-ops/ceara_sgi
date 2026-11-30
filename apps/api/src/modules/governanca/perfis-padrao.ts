@@ -109,6 +109,22 @@ export const PERFIS_PADRAO: PerfilPadrao[] = [
     permissoes: ['portaria:operar', 'portaria:consultar'],
   },
   {
+    nome: 'Promotor Comercial',
+    descricao: 'Registra precos de concorrentes no campo, sempre com foto, nota fiscal ou PDF.',
+    permissoes: ['pesquisa_preco:registrar', 'pesquisa_preco:consultar'],
+  },
+  {
+    nome: 'Supervisor Comercial',
+    // valida a pesquisa das regioes que supervisiona; a propria coleta vai para outro validador
+    descricao: 'Valida as pesquisas de preco das regioes que supervisiona e acompanha o comparativo.',
+    permissoes: ['pesquisa_preco:registrar', 'pesquisa_preco:consultar', 'pesquisa_preco:validar', 'relatorio:comercial'],
+  },
+  {
+    nome: 'Gestor Comercial',
+    descricao: 'Ve todas as regioes, designa supervisores e importa produtos e precos do painel comercial.',
+    permissoes: ['pesquisa_preco:consultar', 'pesquisa_preco:validar', 'pesquisa_preco:gerenciar', 'relatorio:comercial'],
+  },
+  {
     nome: 'Auditor',
     descricao: 'Somente leitura, com acesso total a trilha de auditoria.',
     permissoes: 'LEITURA',

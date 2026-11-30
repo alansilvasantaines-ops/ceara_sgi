@@ -463,26 +463,31 @@ model Usuario {
   createdBy       String?   @map("created_by")
   updatedBy       String?   @map("updated_by")
 
-  unidade                Unidade?         @relation(fields: [unidadeId], references: [id])
-  centroCusto            CentroCusto?     @relation("UsuarioCentroCusto", fields: [centroCustoId], references: [id])
-  centrosSobGestao       CentroCusto[]    @relation("CentroCustoResponsavel")
+  unidade                Unidade?          @relation(fields: [unidadeId], references: [id])
+  centroCusto            CentroCusto?      @relation("UsuarioCentroCusto", fields: [centroCustoId], references: [id])
+  centrosSobGestao       CentroCusto[]     @relation("CentroCustoResponsavel")
   perfis                 UsuarioPerfil[]
   sessoes                Sessao[]
   notificacoes           Notificacao[]
   auditorias             Auditoria[]
   anexos                 Anexo[]
-  solicitacoes           Solicitacao[]    @relation("SolicitacaoSolicitante")
-  lotes                  Lote[]           @relation("LoteComprador")
+  solicitacoes           Solicitacao[]     @relation("SolicitacaoSolicitante")
+  lotes                  Lote[]            @relation("LoteComprador")
   aprovacoes             Aprovacao[]
   notasEmLotes           LoteNota[]
-  recebimentos           Recebimento[]    @relation("RecebimentoAlmoxarife")
-  almoxarifados          Almoxarifado[]   @relation("AlmoxarifadoResponsavel")
-  movimentacoes          Movimentacao[]   @relation("MovimentacaoUsuario")
-  motorista              Motorista?       @relation("MotoristaUsuario")
-  colaborador            Colaborador?     @relation("ColaboradorUsuario")
+  recebimentos           Recebimento[]     @relation("RecebimentoAlmoxarife")
+  almoxarifados          Almoxarifado[]    @relation("AlmoxarifadoResponsavel")
+  movimentacoes          Movimentacao[]    @relation("MovimentacaoUsuario")
+  motorista              Motorista?        @relation("MotoristaUsuario")
+  colaborador            Colaborador?      @relation("ColaboradorUsuario")
   /// portaria: a quem a visita se destina, e quem autorizou a entrada (secao 14.2)
-  acessosComoResponsavel AcessoPortaria[] @relation("AcessoResponsavel")
-  acessosAutorizados     AcessoPortaria[] @relation("AcessoAutorizador")
+  acessosComoResponsavel AcessoPortaria[]  @relation("AcessoResponsavel")
+  acessosAutorizados     AcessoPortaria[]  @relation("AcessoAutorizador")
+  /// comercial: regioes que supervisiona e pesquisas de preco (secao 15)
+  regioesSupervisionadas RegiaoComercial[] @relation("RegiaoSupervisor")
+  pesquisasRegistradas   PesquisaPreco[]   @relation("PesquisaRegistrante")
+  pesquisasVinculadas    PesquisaPreco[]   @relation("PesquisaVinculador")
+  pesquisasValidadas     PesquisaPreco[]   @relation("PesquisaValidador")
 
   @@index([ativo])
   @@map("usuarios")
@@ -758,16 +763,16 @@ model Item {
   updatedBy         String?               @map("updated_by")
 
   /// Inativacao: nada se exclui, inativa-se com motivo e trilha (regra de ouro 2)
-  inativadoEm      DateTime?          @map("inativado_em") @db.Timestamptz(3)
-  inativadoPor     String?            @map("inativado_por")
-  motivoInativacao String?            @map("motivo_inativacao")
-  familia          Familia?           @relation(fields: [familiaId], references: [id])
-  solicitacaoItens SolicitacaoItem[]
-  pedidoItens      PedidoItem[]
-  saldos           Saldo[]
-  movimentacoes    Movimentacao[]
-  inventarioItens  InventarioItem[]
-  osItens          OrdemServicoItem[]
+  inativadoEm        DateTime?          @map("inativado_em") @db.Timestamptz(3)
+  inativadoPor       String?            @map("inativado_por")
+  motivoInativacao   String?            @map("motivo_inativacao")
+  familia            Familia?           @relation(fields: [familiaId], references: [id])
+  solicitacaoItens   SolicitacaoItem[]
+  pedidoItens        PedidoItem[]
+  saldos             Saldo[]
+  movimentacoes      Movimentacao[]
+  inventarioItens    InventarioItem[]
+  osItens            OrdemServicoItem[]
   servicosPeriodicos ServicoPeriodico[]
 
   @@index([familiaId])
@@ -1363,23 +1368,23 @@ model Veiculo {
   updatedBy        String?   @map("updated_by")
 
   /// Inativacao: nada se exclui, inativa-se com motivo e trilha (regra de ouro 2)
-  inativadoEm       DateTime?          @map("inativado_em") @db.Timestamptz(3)
-  inativadoPor      String?            @map("inativado_por")
-  motivoInativacao  String?            @map("motivo_inativacao")
-  unidade           Unidade            @relation(fields: [unidadeId], references: [id])
-  centroCusto       CentroCusto?       @relation(fields: [centroCustoId], references: [id])
-  documentos        VeiculoDocumento[]
-  posicoesPneu      PosicaoPneu[]
-  motoristasPadrao  Motorista[]        @relation("MotoristaVeiculoPadrao")
-  abastecimentos    Abastecimento[]
-  pneus             Pneu[]
-  pneuMovimentacoes PneuMovimentacao[]
-  planosManutencao  PlanoManutencao[]
-  ordensServico     OrdemServico[]
-  multas            Multa[]
-  tanques           Tanque[]
-  acessosPortaria   AcessoPortaria[]
-  equipamentosFrio  EquipamentoFrio[]
+  inativadoEm        DateTime?          @map("inativado_em") @db.Timestamptz(3)
+  inativadoPor       String?            @map("inativado_por")
+  motivoInativacao   String?            @map("motivo_inativacao")
+  unidade            Unidade            @relation(fields: [unidadeId], references: [id])
+  centroCusto        CentroCusto?       @relation(fields: [centroCustoId], references: [id])
+  documentos         VeiculoDocumento[]
+  posicoesPneu       PosicaoPneu[]
+  motoristasPadrao   Motorista[]        @relation("MotoristaVeiculoPadrao")
+  abastecimentos     Abastecimento[]
+  pneus              Pneu[]
+  pneuMovimentacoes  PneuMovimentacao[]
+  planosManutencao   PlanoManutencao[]
+  ordensServico      OrdemServico[]
+  multas             Multa[]
+  tanques            Tanque[]
+  acessosPortaria    AcessoPortaria[]
+  equipamentosFrio   EquipamentoFrio[]
   servicosPeriodicos ServicoPeriodico[]
   baterias           Bateria[]
   leituras           Leitura[]
@@ -1822,20 +1827,20 @@ model PlanoManutencao {
 /// Diferente de `planos_manutencao`, que e o plano **de um veiculo** (livre, gera OS):
 /// este e a regra **do tipo**, que vale para todo ativo que se encaixa nela.
 model PlanoServicoPeriodico {
-  id        String               @id
-  unidadeId String               @map("unidade_id")
-  tipo      TipoServicoPeriodico
-  base      BaseMedicao
+  id         String               @id
+  unidadeId  String               @map("unidade_id")
+  tipo       TipoServicoPeriodico
+  base       BaseMedicao
   /// km ou horas entre uma execucao e a proxima
-  intervalo Decimal              @db.Decimal(12, 1)
+  intervalo  Decimal              @db.Decimal(12, 1)
   /// antecedencia do aviso, na mesma unidade do intervalo
-  avisarCom Decimal              @map("avisar_com") @db.Decimal(12, 1)
+  avisarCom  Decimal              @map("avisar_com") @db.Decimal(12, 1)
   /// prazo maximo em dias desde a ultima execucao; o que vencer primeiro manda (ADR 0023).
   /// Nulo quando o proprio plano ja vence por calendario, como a lubrificacao.
-  limiteDias Int?                @map("limite_dias")
+  limiteDias Int?                 @map("limite_dias")
   /// quando preenchido, o plano vale so para o modelo do ativo (CARRIER x THERMO KING)
-  modelo    String?
-  ativo     Boolean              @default(true)
+  modelo     String?
+  ativo      Boolean              @default(true)
   observacao String?
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1857,14 +1862,14 @@ model PlanoServicoPeriodico {
 /// Append-only, como toda movimentacao: a linha da planilha era sobrescrita a cada troca
 /// e o historico morria ali. Aqui cada troca e um registro, e a posicao atual e a ultima.
 model ServicoPeriodico {
-  id        String               @id
-  unidadeId String               @map("unidade_id")
-  tipo      TipoServicoPeriodico
-  base      BaseMedicao
+  id                String               @id
+  unidadeId         String               @map("unidade_id")
+  tipo              TipoServicoPeriodico
+  base              BaseMedicao
   /// o ativo: veiculo (km) ou equipamento de frio (horas). Sempre um dos dois.
-  veiculoId         String? @map("veiculo_id")
-  equipamentoFrioId String? @map("equipamento_frio_id")
-  planoId           String? @map("plano_id")
+  veiculoId         String?              @map("veiculo_id")
+  equipamentoFrioId String?              @map("equipamento_frio_id")
+  planoId           String?              @map("plano_id")
 
   executadoEm DateTime @map("executado_em") @db.Timestamptz(3)
   /// leitura do painel no momento da execucao; nula no plano que vence por dias
@@ -1907,16 +1912,16 @@ model ServicoPeriodico {
 /// caminhao, volta para o estoque, vai para garantia e tem historico de medicao que
 /// precisa sobreviver a isso tudo.
 model Bateria {
-  id        String        @id
-  unidadeId String        @map("unidade_id")
+  id            String   @id
+  unidadeId     String   @map("unidade_id")
   /// etiqueta que a operacao escreve na carcaca; e por ela que se acha a bateria no patio
   identificacao String
   marca         String?
   modelo        String?
-  numeroSerie   String?   @map("numero_serie")
+  numeroSerie   String?  @map("numero_serie")
   /// capacidade em amperes-hora e tensao nominal do banco (12 V ou 24 V)
   amperagem     Int?
-  tensaoNominal Decimal?  @map("tensao_nominal") @db.Decimal(5, 2)
+  tensaoNominal Decimal? @map("tensao_nominal") @db.Decimal(5, 2)
 
   dataCompra    DateTime? @map("data_compra") @db.Date
   custo         Decimal?  @db.Decimal(14, 2)
@@ -1941,8 +1946,8 @@ model Bateria {
   createdBy String?   @map("created_by")
   updatedBy String?   @map("updated_by")
 
-  unidade  Unidade           @relation(fields: [unidadeId], references: [id])
-  veiculo  Veiculo?          @relation(fields: [veiculoId], references: [id])
+  unidade  Unidade          @relation(fields: [unidadeId], references: [id])
+  veiculo  Veiculo?         @relation(fields: [veiculoId], references: [id])
   medicoes MedicaoBateria[]
 
   @@unique([unidadeId, identificacao])
@@ -1953,16 +1958,16 @@ model Bateria {
 
 /// Medicao de tensao, append-only (secao 7.11): o historico e o que mostra a queda.
 model MedicaoBateria {
-  id        String   @id
-  bateriaId String   @map("bateria_id")
-  medidoEm  DateTime @map("medido_em") @db.Timestamptz(3)
+  id         String   @id
+  bateriaId  String   @map("bateria_id")
+  medidoEm   DateTime @map("medido_em") @db.Timestamptz(3)
   /// tensao em repouso, com o motor desligado - a unica que diz o estado do elemento
-  tensaoV   Decimal  @map("tensao_v") @db.Decimal(5, 2)
+  tensaoV    Decimal  @map("tensao_v") @db.Decimal(5, 2)
   /// densidade do eletrolito, quando a bateria permite medir
-  densidade Decimal? @db.Decimal(5, 3)
+  densidade  Decimal? @db.Decimal(5, 3)
   /// leitura feita logo apos rodar mede o alternador, e nao a bateria; fica marcado
-  aposRodar Boolean  @default(false) @map("apos_rodar")
-  hodometro Decimal? @db.Decimal(12, 1)
+  aposRodar  Boolean  @default(false) @map("apos_rodar")
+  hodometro  Decimal? @db.Decimal(12, 1)
   observacao String?
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1984,11 +1989,11 @@ model MedicaoBateria {
 ///
 /// Append-only: leitura suspeita nao se corrige apagando, se confirma ou se ignora.
 model Leitura {
-  id        String      @id
-  unidadeId String      @map("unidade_id")
+  id        String        @id
+  unidadeId String        @map("unidade_id")
   tipo      TipoMedidor
-  valor     Decimal     @db.Decimal(12, 1)
-  medidoEm  DateTime    @map("medido_em") @db.Timestamptz(3)
+  valor     Decimal       @db.Decimal(12, 1)
+  medidoEm  DateTime      @map("medido_em") @db.Timestamptz(3)
   origem    OrigemLeitura
 
   /// o ativo lido: veiculo (odometro/horimetro do veiculo) ou aparelho de frio
@@ -2063,10 +2068,10 @@ model OrdemServico {
   createdBy         String?          @map("created_by")
   updatedBy         String?          @map("updated_by")
 
-  unidade Unidade            @relation(fields: [unidadeId], references: [id])
-  veiculo Veiculo            @relation(fields: [veiculoId], references: [id])
-  plano   PlanoManutencao?   @relation(fields: [planoId], references: [id])
-  itens   OrdemServicoItem[]
+  unidade            Unidade            @relation(fields: [unidadeId], references: [id])
+  veiculo            Veiculo            @relation(fields: [veiculoId], references: [id])
+  plano              PlanoManutencao?   @relation(fields: [planoId], references: [id])
+  itens              OrdemServicoItem[]
   servicosPeriodicos ServicoPeriodico[]
 
   /// a OS de retorno aponta de volta para a que a originou, e vice-versa
@@ -2135,28 +2140,28 @@ model Multa {
 // ---------------------------------------------------------------- M4 PESSOAS (F8)
 
 model Colaborador {
-  id        String            @id
-  unidadeId String            @map("unidade_id")
-  usuarioId String?           @unique @map("usuario_id")
-  matricula String            @unique
-  nome      String
-  cargo     String
-  setor     String
-  admissao  DateTime          @db.Timestamptz(3)
+  id             String            @id
+  unidadeId      String            @map("unidade_id")
+  usuarioId      String?           @unique @map("usuario_id")
+  matricula      String            @unique
+  nome           String
+  cargo          String
+  setor          String
+  admissao       DateTime          @db.Timestamptz(3)
   /// dados usuais do cadastro; o CPF identifica a pessoa entre matriculas que mudam
-  cpf            String?   @unique
+  cpf            String?           @unique
   telefone       String?
   email          String?
-  dataNascimento DateTime? @map("data_nascimento") @db.Date
+  dataNascimento DateTime?         @map("data_nascimento") @db.Date
   /// gestor imediato: e quem decide a contestacao (secao 9.2)
-  gestorId  String?           @map("gestor_id")
-  status    StatusColaborador @default(ATIVO)
-  fotoUrl   String?           @map("foto_url")
-  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt DateTime?         @map("deleted_at") @db.Timestamptz(3)
-  createdBy String?           @map("created_by")
-  updatedBy String?           @map("updated_by")
+  gestorId       String?           @map("gestor_id")
+  status         StatusColaborador @default(ATIVO)
+  fotoUrl        String?           @map("foto_url")
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?         @map("deleted_at") @db.Timestamptz(3)
+  createdBy      String?           @map("created_by")
+  updatedBy      String?           @map("updated_by")
 
   /// Inativacao: nada se exclui, inativa-se com motivo e trilha (regra de ouro 2)
   inativadoEm      DateTime? @map("inativado_em") @db.Timestamptz(3)
@@ -2529,8 +2534,8 @@ model EquipamentoFrio {
   createdBy String?   @map("created_by")
   updatedBy String?   @map("updated_by")
 
-  unidade Unidade  @relation(fields: [unidadeId], references: [id])
-  veiculo Veiculo? @relation(fields: [veiculoId], references: [id])
+  unidade            Unidade            @relation(fields: [unidadeId], references: [id])
+  veiculo            Veiculo?           @relation(fields: [veiculoId], references: [id])
   servicosPeriodicos ServicoPeriodico[]
   leituras           Leitura[]
 
@@ -2538,4 +2543,134 @@ model EquipamentoFrio {
   @@index([veiculoId])
   @@index([numeroSerie])
   @@map("equipamentos_frio")
+}
+
+// ---------------------------------------------------------------- M7 COMERCIAL - PESQUISA DE MERCADO
+
+/// Estado da pesquisa de preco (secao 15). Toda mudanca passa por `pesquisa-preco.state-machine.ts`.
+enum StatusPesquisaPreco {
+  PENDENTE_VINCULO
+  VINCULADA
+  VALIDADA
+  REJEITADA
+}
+
+/// O que comprova o preco coletado. Sem ao menos um destes a pesquisa nao entra.
+enum TipoEvidenciaPreco {
+  FOTO
+  NOTA_FISCAL
+  PDF
+}
+
+/// Regiao de supervisao comercial, como aparece no painel comercial (relatorio 322).
+/// O supervisor designado e quem valida as pesquisas da regiao.
+model RegiaoComercial {
+  id           String    @id
+  codigo       String    @unique
+  nome         String
+  supervisorId String?   @map("supervisor_id")
+  ativo        Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdBy    String?   @map("created_by")
+  updatedBy    String?   @map("updated_by")
+
+  supervisor Usuario?          @relation("RegiaoSupervisor", fields: [supervisorId], references: [id])
+  precos     PrecoReferencia[]
+  pesquisas  PesquisaPreco[]
+
+  @@index([supervisorId])
+  @@map("regioes_comerciais")
+}
+
+/// Produto que a casa vende (codigo do ERP), importado do painel comercial.
+model ProdutoComercial {
+  id           String    @id
+  codigo       String    @unique
+  descricao    String
+  marca        String?
+  departamento String?
+  unidadeVenda String    @map("unidade_venda")
+  ativo        Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  precos    PrecoReferencia[]
+  pesquisas PesquisaPreco[]
+
+  @@index([descricao])
+  @@map("produtos_comerciais")
+}
+
+/// Nosso preco praticado: valor vendido / quantidade vendida no mes, por regiao.
+/// `regiaoId` nulo e o preco medio da rede inteira, usado quando a regiao nao vendeu o produto.
+model PrecoReferencia {
+  id          String   @id
+  produtoId   String   @map("produto_id")
+  regiaoId    String?  @map("regiao_id")
+  /// mes de apuracao, AAAA-MM
+  competencia String
+  precoMedio  Decimal  @map("preco_medio") @db.Decimal(14, 4)
+  quantidade  Decimal  @db.Decimal(16, 3)
+  valorTotal  Decimal  @map("valor_total") @db.Decimal(16, 2)
+  origem      String
+  importadoEm DateTime @default(now()) @map("importado_em") @db.Timestamptz(3)
+
+  produto ProdutoComercial @relation(fields: [produtoId], references: [id])
+  regiao  RegiaoComercial? @relation(fields: [regiaoId], references: [id])
+
+  @@index([produtoId, competencia])
+  @@index([regiaoId, competencia])
+  @@map("precos_referencia")
+}
+
+/// Preco de concorrente coletado em campo pelo time comercial (secao 15).
+model PesquisaPreco {
+  id                  String               @id
+  numero              String               @unique
+  unidadeId           String?              @map("unidade_id")
+  regiaoId            String               @map("regiao_id")
+  registradoPorId     String               @map("registrado_por_id")
+  dataColeta          DateTime             @map("data_coleta") @db.Date
+  concorrente         String
+  cidade              String?
+  descricaoProduto    String               @map("descricao_produto")
+  marca               String?
+  /// preco como aparece na gondola, na nota ou no encarte
+  precoConcorrente    Decimal              @map("preco_concorrente") @db.Decimal(14, 4)
+  /// quantas unidades de venda nossas o preco cobre (ex.: fardo de 12 = 12; pacote de 500 g contra KG = 0,5)
+  quantidadeReferente Decimal              @default(1) @map("quantidade_referente") @db.Decimal(12, 4)
+  tiposEvidencia      TipoEvidenciaPreco[] @map("tipos_evidencia")
+  status              StatusPesquisaPreco  @default(PENDENTE_VINCULO)
+  observacao          String?
+
+  /// vinculo ao nosso produto e o preco nosso congelado no momento do vinculo
+  produtoId           String?   @map("produto_id")
+  precoNosso          Decimal?  @map("preco_nosso") @db.Decimal(14, 4)
+  origemPrecoNosso    String?   @map("origem_preco_nosso")
+  diferencaPercentual Decimal?  @map("diferenca_percentual") @db.Decimal(9, 2)
+  vinculadoPorId      String?   @map("vinculado_por_id")
+  vinculadoEm         DateTime? @map("vinculado_em") @db.Timestamptz(3)
+
+  validadoPorId  String?   @map("validado_por_id")
+  validadoEm     DateTime? @map("validado_em") @db.Timestamptz(3)
+  motivoRejeicao String?   @map("motivo_rejeicao")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  regiao        RegiaoComercial   @relation(fields: [regiaoId], references: [id])
+  produto       ProdutoComercial? @relation(fields: [produtoId], references: [id])
+  registradoPor Usuario           @relation("PesquisaRegistrante", fields: [registradoPorId], references: [id])
+  vinculadoPor  Usuario?          @relation("PesquisaVinculador", fields: [vinculadoPorId], references: [id])
+  validadoPor   Usuario?          @relation("PesquisaValidador", fields: [validadoPorId], references: [id])
+
+  @@index([regiaoId, status])
+  @@index([registradoPorId])
+  @@index([produtoId])
+  @@index([dataColeta])
+  @@map("pesquisas_preco")
 }

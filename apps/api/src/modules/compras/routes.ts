@@ -343,6 +343,22 @@ export const comprasRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
+  app.post('/cotacoes/:id/correcao', { preHandler: [app.autenticar, app.exigirPermissao('cotacao:gerenciar')] }, async (req) => {
+    const { id } = req.params as { id: string };
+    const { motivo, ...dados } = s.correcaoCotacaoSchema.parse(req.body);
+    return servico.corrigirResposta(
+      atorDe(req),
+      id,
+      {
+        ...dados,
+        descontoAvista: dados.descontoAvista ?? null,
+        freteValor: dados.freteValor ?? null,
+        itens: dados.itens.map((i) => ({ ...i, marcaOfertada: i.marcaOfertada ?? null })),
+      },
+      motivo,
+    );
+  });
+
   /**
    * Evidencia da cotacao (secao 6.1.5): print, e-mail ou PDF do orcamento.
    *
@@ -549,6 +565,45 @@ export const comprasRoutes: FastifyPluginAsync = async (app) => {
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     return paginar(itens, limite);
+  });
+
+  /**
+   * Fila do recebimento (secao 6.1.10): pedidos esperando entrega e conferencias que
+   * ainda nao tiveram a nota lancada. E a porta de trabalho do almoxarife e do fiscal,
+   * que nao operam o painel de lotes.
+   */
+  app.get('/recebimento/fila', { preHandler: [app.autenticar, app.exigirPermissao('pedido:consultar')] }, async (req) => {
+    const recorteLote = { deletedAt: null, ...filtroUnidade(usuarioDe(req)) };
+    const [pedidos, recebimentos] = await Promise.all([
+      prisma.pedido.findMany({
+        where: { deletedAt: null, status: { in: ['EMITIDO', 'CONFIRMADO', 'PARCIALMENTE_RECEBIDO'] }, lote: recorteLote },
+        include: {
+          fornecedor: { select: { razaoSocial: true } },
+          itens: { orderBy: { createdAt: 'asc' } },
+          lote: { select: { id: true, numero: true, tipo: true, status: true } },
+        },
+        orderBy: { dataPrometida: 'asc' },
+        take: 100,
+      }),
+      prisma.recebimento.findMany({
+        where: { deletedAt: null, fiscalEm: null, pedido: { deletedAt: null, lote: recorteLote } },
+        include: {
+          almoxarife: { select: { nome: true } },
+          titulos: { where: { deletedAt: null } },
+          itens: { select: { quantidadeRecebida: true, precoNotaFiscal: true, pagamentoRetido: true, tipoDivergencia: true } },
+          pedido: {
+            select: {
+              numero: true,
+              fornecedor: { select: { razaoSocial: true } },
+              lote: { select: { id: true, numero: true, tipo: true, status: true } },
+            },
+          },
+        },
+        orderBy: { recebidoEm: 'asc' },
+        take: 100,
+      }),
+    ]);
+    return { pedidos, recebimentos };
   });
 
   // ---------------------------------------------------------------- entrada fiscal e titulos

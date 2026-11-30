@@ -6,6 +6,7 @@ import { resolverUnidadesDoRelatorio } from '../../core/rbac/unidades.js';
 import * as frota from './frota.service.js';
 import * as bi from './bi.service.js';
 import * as savings from './savings.service.js';
+import { relatorioOperacional } from '../compras/relatorio-operacional.service.js';
 import { gerarXlsx, nomeDoArquivo, type Coluna } from './exportacao.js';
 import { atorDe } from '../../core/rbac/ator.js';
 import { registrarAuditoria } from '../../core/audit/index.js';
@@ -114,6 +115,16 @@ export const relatoriosRoutes: FastifyPluginAsync = async (app) => {
       ...(await savings.savingsPorComprador(unidades, alvo)),
       lotes: await savings.savingsPorLote(unidades, alvo),
     };
+  });
+
+  /**
+   * Carteira de compras em aberto: atraso, valor e quantidade por etapa, criticidade e
+   * comprador, mais os pedidos com entrega vencida. Fotografia do momento, nao competencia.
+   */
+  app.get('/compras/operacional', { preHandler: [app.autenticar, app.exigirPermissao('relatorio:operacional')] }, async (req) => {
+    const { unidadeId } = consultaBi.parse(req.query);
+    const { consultadas, recorte: unidades } = await resolverUnidadesDoRelatorio(usuarioDe(req), unidadeId);
+    return { unidades: consultadas, ...(await relatorioOperacional(unidades)) };
   });
 
   /** Posicao valorizada e curva ABC (secao 8.5). */
@@ -373,9 +384,69 @@ async function montarPlanilha(
       };
     }
 
+    case 'lotes-atrasados': {
+      const dados = await relatorioOperacional(unidades);
+      return {
+        titulo: 'Lotes em atraso',
+        subtitulo: 'Lotes em aberto com o SLA vencido, do mais atrasado ao menos',
+        recorte: { unidades: recorteLegivel.unidades },
+        geradoPor,
+        colunas: colunas(
+          { cabecalho: 'Lote', chave: 'numero', formato: 'texto' },
+          { cabecalho: 'Etapa', chave: 'etapa', largura: 24, formato: 'texto' },
+          { cabecalho: 'Criticidade', chave: 'criticidade', formato: 'texto', largura: 12 },
+          { cabecalho: 'Comprador', chave: 'comprador', largura: 28, formato: 'texto' },
+          { cabecalho: 'Centro de custo', chave: 'centroCusto', formato: 'texto' },
+          { cabecalho: 'Fornecedor', chave: 'fornecedor', largura: 34, formato: 'texto' },
+          { cabecalho: 'Valor', chave: 'valor', formato: 'dinheiro', largura: 18 },
+          { cabecalho: 'Horas de atraso', chave: 'horasDeAtraso', formato: 'decimal' },
+        ),
+        linhas: dados.lotesAtrasados,
+        memoriaDeCalculo: dados.memoriaDeCalculo,
+      };
+    }
+
+    case 'carteira-compras': {
+      const dados = await relatorioOperacional(unidades);
+      return {
+        titulo: 'Carteira de compras por etapa',
+        subtitulo: 'Quantidade, valor e atraso dos lotes em aberto',
+        recorte: { unidades: recorteLegivel.unidades },
+        geradoPor,
+        colunas: colunas(
+          { cabecalho: 'Etapa', chave: 'rotulo', largura: 28, formato: 'texto' },
+          { cabecalho: 'Lotes', chave: 'quantidade', formato: 'inteiro' },
+          { cabecalho: 'Valor', chave: 'valor', formato: 'dinheiro', largura: 18 },
+          { cabecalho: 'Atrasados', chave: 'atrasados', formato: 'inteiro' },
+          { cabecalho: 'Valor atrasado', chave: 'valorAtrasado', formato: 'dinheiro', largura: 18 },
+        ),
+        linhas: dados.porEtapa,
+        memoriaDeCalculo: dados.memoriaDeCalculo,
+      };
+    }
+
+    case 'pedidos-atrasados': {
+      const dados = await relatorioOperacional(unidades);
+      return {
+        titulo: 'Pedidos com entrega atrasada',
+        subtitulo: 'Pedidos ainda nao recebidos com a data prometida vencida',
+        recorte: { unidades: recorteLegivel.unidades },
+        geradoPor,
+        colunas: colunas(
+          { cabecalho: 'Pedido', chave: 'numero', formato: 'texto' },
+          { cabecalho: 'Lote', chave: 'loteNumero', formato: 'texto' },
+          { cabecalho: 'Fornecedor', chave: 'fornecedor', largura: 34, formato: 'texto' },
+          { cabecalho: 'Valor', chave: 'valorTotal', formato: 'dinheiro', largura: 18 },
+          { cabecalho: 'Dias de atraso', chave: 'diasDeAtraso', formato: 'inteiro' },
+        ),
+        linhas: dados.pedidosAtrasados,
+        memoriaDeCalculo: dados.memoriaDeCalculo,
+      };
+    }
+
     default:
       throw new ValidationError(
-        `Relatorio "${relatorio}" nao tem exportacao. Disponiveis: spend, savings, fornecedores, estoque, curva-abc, custo-frota.`,
+        `Relatorio "${relatorio}" nao tem exportacao. Disponiveis: spend, savings, fornecedores, estoque, curva-abc, custo-frota, lotes-atrasados, carteira-compras, pedidos-atrasados.`,
       );
   }
 }

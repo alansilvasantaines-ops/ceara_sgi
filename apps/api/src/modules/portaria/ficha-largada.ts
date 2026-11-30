@@ -309,7 +309,7 @@ function blocoRetorno(doc: PDFKit.PDFDocument, y: number): number {
 
   doc.fontSize(7).font('Helvetica').fillColor(TEXTO2);
   doc.text(
-    'Leitura de retorno menor que a da saida e recusada pelo sistema (secao 14.3).',
+    'Leitura de retorno menor que a da saida e recusada pelo sistema (secao 15).',
     MARGEM + 10,
     topo + 33,
     { width: LARGURA_UTIL - 20 },

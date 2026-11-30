@@ -20,6 +20,7 @@ import { relatoriosRoutes } from './modules/relatorios/routes.js';
 import { integracoesRoutes } from './modules/integracoes/routes.js';
 import { cadastrosRoutes } from './modules/cadastros/routes.js';
 import { portariaRoutes } from './modules/portaria/routes.js';
+import { comercialRoutes } from './modules/comercial/routes.js';
 import { garantirBucket, storageDisponivel } from './core/storage/index.js';
 import { registrarJobsDeCompras } from './modules/compras/jobs.js';
 import { fecharFilas } from './core/jobs/queues.js';
@@ -70,6 +71,7 @@ export async function criarApp(): Promise<FastifyInstance> {
   await app.register(integracoesRoutes, { prefix: '/api/v1/integracoes' });
   await app.register(cadastrosRoutes, { prefix: '/api/v1' });
   await app.register(portariaRoutes, { prefix: '/api/v1/portaria' });
+  await app.register(comercialRoutes, { prefix: '/api/v1/comercial' });
 
   // Jobs de SLA e D-2. Sem Redis a API continua no ar e os jobs ficam desligados,
   // com aviso no log - nunca em silencio.

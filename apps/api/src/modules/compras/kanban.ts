@@ -14,6 +14,8 @@ export const COLUNAS_POR_PERFIL: Record<string, StatusLote[]> = {
     'EM_COTACAO',
     'MAPA_PRONTO',
     'AGUARDANDO_APROVACAO',
+    // devolvido pelo aprovador: quem renegocia e o comprador, entao o lote tem de estar no painel dele
+    'EM_RENEGOCIACAO',
     'APROVADO',
     'PEDIDO_EMITIDO',
     'AGUARDANDO_ENTREGA',
@@ -194,7 +196,7 @@ export interface KpisPainel {
   pedidosSemNotaFiscal: number;
 }
 
-const ABERTOS: StatusLote[] = [
+export const ABERTOS: StatusLote[] = [
   'TRIAGEM', 'EM_COTACAO', 'MAPA_PRONTO', 'AGUARDANDO_APROVACAO', 'APROVADO',
   'PEDIDO_EMITIDO', 'AGUARDANDO_ENTREGA', 'RECEBIDO_PARCIAL', 'RECEBIDO', 'NF_LANCADA',
   'EM_RENEGOCIACAO', 'BLOQUEADO_DIVERGENCIA',

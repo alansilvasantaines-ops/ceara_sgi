@@ -41,6 +41,16 @@ Sobrescrever uma proposta apagaria os preços originais, e apagar linha de negó
 (regra de ouro 2). Segunda resposta do mesmo fornecedor retorna 409; correção exige nova rodada.
 A primeira versão deste serviço fazia `deleteMany` nos itens da cotação — removido.
 
+**Revisto em 2026-11-27 — correção de erro de digitação.** Na operação, "nova rodada" não
+existia (`cotacoes` é única por lote × fornecedor), e o comprador ficava preso a um R$ 5,00 que
+devia ser R$ 500,00. `POST /cotacoes/:id/correcao` atualiza a proposta com **motivo obrigatório**
+e grava a proposta inteira anterior em `valorAnterior` na auditoria (append-only, cadeia de
+hash) — nada se apaga; item já cotado não sai da proposta. Só vale enquanto ninguém decidiu com
+base nos preços (`correcaoDeCotacao`): em `EM_COTACAO` corrige; em `MAPA_PRONTO` e
+`EM_RENEGOCIACAO` corrige e devolve o lote a `EM_COTACAO`, porque o mapa foi calculado com o
+número errado e tem de ser refeito; em `AGUARDANDO_APROVACAO` em diante, recusa com 409 — o
+aprovador devolve para renegociação primeiro.
+
 ### 5. Numeração por `INSERT ... ON CONFLICT DO UPDATE RETURNING`
 Tabela `sequencias(chave, ano, ultimo)`. O incremento roda dentro da transação de criação do
 documento e serializa concorrentes na própria linha. Não usamos sequences do Postgres porque

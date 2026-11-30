@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 
-export type PrefixoDocumento = 'SOL' | 'LOTE' | 'PC' | 'OS';
+export type PrefixoDocumento = 'SOL' | 'LOTE' | 'PC' | 'OS' | 'PP';
 
 /**
  * Numeracao sequencial por prefixo e ano: SOL-2026-0001.

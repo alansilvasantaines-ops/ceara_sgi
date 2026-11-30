@@ -102,6 +102,12 @@ describe('colunas do painel', () => {
     expect(COLUNAS_POR_PERFIL.COMPRADOR).toContain('ENCERRADO');
   });
 
+  it('o comprador ve o lote devolvido para renegociacao, porque e ele quem renegocia', () => {
+    const colunas = COLUNAS_POR_PERFIL.COMPRADOR!;
+    expect(colunas).toContain('EM_RENEGOCIACAO');
+    expect(colunas.indexOf('EM_RENEGOCIACAO')).toBe(colunas.indexOf('AGUARDANDO_APROVACAO') + 1);
+  });
+
   it('o aprovador ve apenas a raia de aprovacao', () => {
     expect(COLUNAS_POR_PERFIL.APROVADOR).toEqual(['AGUARDANDO_APROVACAO', 'APROVADO', 'REPROVADO', 'EM_RENEGOCIACAO']);
     expect(COLUNAS_POR_PERFIL.APROVADOR).not.toContain('EM_COTACAO');

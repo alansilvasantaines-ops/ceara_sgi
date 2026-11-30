@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors,
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, BarChart3, PackageCheck } from 'lucide-react';
 import { get, post, ApiError } from '../../lib/api';
 import { Card, CardCorpo } from '../../design-system/components/Card';
 import { ModalConfirmacao } from '../../design-system/components/ModalConfirmacao';
@@ -187,6 +187,24 @@ export function PainelKanban() {
           <p className="text-legenda italic text-ceara-texto2">
             Arraste o card para mudar a etapa. Movimento que exige justificativa abre confirmacao.
           </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/compras/recebimento"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-ceara-azul bg-white px-4 text-corpo font-medium text-ceara-azul hover:bg-[var(--ceara-azul-10)]"
+          >
+            <PackageCheck size={16} aria-hidden />
+            Recebimento
+          </Link>
+          {permissoes.includes('relatorio:operacional') && (
+            <Link
+              to="/compras/relatorios"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-ceara-azul bg-white px-4 text-corpo font-medium text-ceara-azul hover:bg-[var(--ceara-azul-10)]"
+            >
+              <BarChart3 size={16} aria-hidden />
+              Relatorios
+            </Link>
+          )}
         </div>
       </div>
 

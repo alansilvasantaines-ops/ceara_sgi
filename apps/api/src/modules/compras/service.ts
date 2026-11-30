@@ -6,7 +6,7 @@ import { notificar } from '../../core/notifications/index.js';
 import { garantirSod } from '../../core/rbac/sod.enforce.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { centavos, dinheiro, paraBanco, somar } from '../../core/money.js';
-import { validarTransicao, type StatusLote } from './state-machine.js';
+import { correcaoDeCotacao, validarTransicao, type StatusLote } from './state-machine.js';
 import { aprovadorHabilitado, checarPropostasMinimas, decidirAlcada, type FaixaAlcada } from './alcada.js';
 import { calcularSavings, ehEscolhaDivergente, montarRanking, type PropostaParaComparar } from './valor-presente.js';
 import { somarHorasUteis } from './horas-uteis.js';
@@ -415,13 +415,165 @@ export async function registrarResposta(ator: Ator, cotacaoId: string, resposta:
   const cotacao = await prisma.cotacao.findFirst({ where: { id: cotacaoId, deletedAt: null } });
   if (!cotacao) throw new NotFoundError('Cotacao');
   if (cotacao.recusada) throw new ConflictError('Esta cotacao foi recusada pelo fornecedor.');
-  // Resposta e registro unico: sobrescrever apagaria os precos originais, e apagar
-  // linha de negocio e proibido. Correcao de proposta exige nova rodada de cotacao.
+  // Resposta e registrada uma vez por aqui. Erro de digitacao tem caminho proprio,
+  // `corrigirResposta`, que exige motivo e guarda o valor anterior na auditoria.
   if (cotacao.respondidaEm) {
-    throw new ConflictError('Esta cotacao ja foi respondida. Abra uma nova rodada para registrar outro preco.');
+    throw new ConflictError('Esta cotacao ja foi respondida. Use "Corrigir" para ajustar um erro de digitacao.');
   }
   if (resposta.itens.length === 0) throw new ValidationError('Informe o preco de ao menos um item.');
 
+  await exigirEvidencia(cotacaoId);
+
+  const valorTotal = totalDaResposta(resposta);
+
+  const atualizada = await prisma.$transaction(async (tx) => {
+    await tx.cotacaoItem.createMany({
+      data: resposta.itens.map((i) => ({
+        id: novoId(),
+        cotacaoId,
+        solicitacaoItemId: i.solicitacaoItemId,
+        precoUnitario: i.precoUnitario,
+        quantidade: i.quantidade,
+        marcaOfertada: i.marcaOfertada ?? null,
+      })),
+    });
+
+    return tx.cotacao.update({
+      where: { id: cotacaoId },
+      data: {
+        respondidaEm: new Date(),
+        ...camposDaResposta(resposta),
+        valorTotal: paraBanco(valorTotal),
+      },
+    });
+  });
+
+  await registrarAuditoria({
+    usuarioId: ator.usuarioId,
+    ...requisicaoDe(ator),
+    entidade: 'cotacoes',
+    entidadeId: cotacaoId,
+    acao: 'RESPONDER',
+    valorNovo: { valorTotal: paraBanco(valorTotal), prazoDias: resposta.prazoDias },
+  });
+
+  return atualizada;
+}
+
+function totalDaResposta(resposta: RespostaCotacao) {
+  const valorItens = somar(resposta.itens.map((i) => dinheiro(i.precoUnitario).times(dinheiro(i.quantidade))));
+  return centavos(valorItens.plus(dinheiro(resposta.freteValor ?? 0)).minus(dinheiro(resposta.descontoAvista ?? 0)));
+}
+
+function camposDaResposta(resposta: RespostaCotacao) {
+  return {
+    condicaoPagamento: resposta.condicaoPagamento,
+    prazoDias: resposta.prazoDias,
+    descontoAvista: resposta.descontoAvista ?? null,
+    freteTipo: resposta.freteTipo,
+    freteValor: resposta.freteValor ?? null,
+    prazoEntregaDias: resposta.prazoEntregaDias,
+  };
+}
+
+/**
+ * Corrige a proposta ja registrada — erro de digitacao do comprador (secao 6.1.5).
+ *
+ * Nao apaga nada: as linhas sao atualizadas e a proposta inteira de antes vai para
+ * `valorAnterior` na auditoria, que e append-only com cadeia de hash. O motivo e obrigatorio.
+ * Ate onde o lote pode estar, e se o mapa precisa ser refeito, decide `correcaoDeCotacao`.
+ * Item ja cotado nao sai da proposta: corrigir e trocar numero, nao retirar oferta.
+ */
+export async function corrigirResposta(ator: Ator, cotacaoId: string, resposta: RespostaCotacao, motivo: string) {
+  const texto = motivo?.trim() ?? '';
+  if (texto.length < 5) throw new ValidationError('Informe o motivo da correcao com ao menos 5 caracteres.');
+
+  const cotacao = await prisma.cotacao.findFirst({
+    where: { id: cotacaoId, deletedAt: null },
+    include: { itens: true, lote: { select: { id: true, status: true } } },
+  });
+  if (!cotacao) throw new NotFoundError('Cotacao');
+  if (cotacao.recusada) throw new ConflictError('Esta cotacao foi recusada pelo fornecedor; nao ha proposta para corrigir.');
+  if (!cotacao.respondidaEm) throw new ConflictError('Esta cotacao ainda nao tem proposta. Registre a proposta primeiro.');
+
+  const decisao = correcaoDeCotacao(cotacao.lote.status as StatusLote);
+  if (!decisao.permitida) throw new ConflictError(decisao.motivo);
+
+  if (resposta.itens.length === 0) throw new ValidationError('Informe o preco de ao menos um item.');
+  const informados = new Set(resposta.itens.map((i) => i.solicitacaoItemId));
+  if (cotacao.itens.some((i) => !informados.has(i.solicitacaoItemId))) {
+    throw new ValidationError('Informe o preco de todos os itens que ja estavam na proposta.');
+  }
+
+  await exigirEvidencia(cotacaoId);
+
+  const valorTotal = totalDaResposta(resposta);
+  const anteriores = new Map(cotacao.itens.map((i) => [i.solicitacaoItemId, i]));
+
+  const atualizada = await prisma.$transaction(async (tx) => {
+    for (const item of resposta.itens) {
+      const existente = anteriores.get(item.solicitacaoItemId);
+      const dados = {
+        precoUnitario: item.precoUnitario,
+        quantidade: item.quantidade,
+        marcaOfertada: item.marcaOfertada ?? null,
+      };
+      if (existente) {
+        await tx.cotacaoItem.update({ where: { id: existente.id }, data: dados });
+      } else {
+        await tx.cotacaoItem.create({
+          data: { id: novoId(), cotacaoId, solicitacaoItemId: item.solicitacaoItemId, ...dados },
+        });
+      }
+    }
+
+    const corrigida = await tx.cotacao.update({
+      where: { id: cotacaoId },
+      data: { ...camposDaResposta(resposta), valorTotal: paraBanco(valorTotal) },
+    });
+
+    // o mapa existente foi calculado com o numero errado: o lote volta e o mapa e refeito
+    if (decisao.reabreCotacao) {
+      await transicionarLote(ator, cotacao.lote.id, 'EM_COTACAO', `Correcao de proposta: ${texto}`, tx);
+    }
+
+    return corrigida;
+  });
+
+  await registrarAuditoria({
+    usuarioId: ator.usuarioId,
+    ...requisicaoDe(ator),
+    entidade: 'cotacoes',
+    entidadeId: cotacaoId,
+    acao: 'CORRIGIR_RESPOSTA',
+    valorAnterior: {
+      valorTotal: cotacao.valorTotal?.toString() ?? null,
+      condicaoPagamento: cotacao.condicaoPagamento,
+      prazoDias: cotacao.prazoDias,
+      descontoAvista: cotacao.descontoAvista?.toString() ?? null,
+      freteTipo: cotacao.freteTipo,
+      freteValor: cotacao.freteValor?.toString() ?? null,
+      prazoEntregaDias: cotacao.prazoEntregaDias,
+      itens: cotacao.itens.map((i) => ({
+        solicitacaoItemId: i.solicitacaoItemId,
+        precoUnitario: i.precoUnitario.toString(),
+        quantidade: i.quantidade.toString(),
+        marcaOfertada: i.marcaOfertada,
+      })),
+    },
+    valorNovo: {
+      valorTotal: paraBanco(valorTotal),
+      ...camposDaResposta(resposta),
+      itens: resposta.itens,
+      motivo: texto,
+      reabriuCotacao: decisao.reabreCotacao,
+    },
+  });
+
+  return atualizada;
+}
+
+async function exigirEvidencia(cotacaoId: string) {
   /**
    * Evidencia da proposta (secao 6.1.5). O POP tratou "cotacao por WhatsApp sem
    * registro" como fragilidade: preco digitado sem comprovante e a palavra do
@@ -441,47 +593,6 @@ export async function registrarResposta(ator: Ator, cotacaoId: string, resposta:
       );
     }
   }
-
-  const valorItens = somar(resposta.itens.map((i) => dinheiro(i.precoUnitario).times(dinheiro(i.quantidade))));
-  const valorTotal = centavos(valorItens.plus(dinheiro(resposta.freteValor ?? 0)).minus(dinheiro(resposta.descontoAvista ?? 0)));
-
-  const atualizada = await prisma.$transaction(async (tx) => {
-    await tx.cotacaoItem.createMany({
-      data: resposta.itens.map((i) => ({
-        id: novoId(),
-        cotacaoId,
-        solicitacaoItemId: i.solicitacaoItemId,
-        precoUnitario: i.precoUnitario,
-        quantidade: i.quantidade,
-        marcaOfertada: i.marcaOfertada ?? null,
-      })),
-    });
-
-    return tx.cotacao.update({
-      where: { id: cotacaoId },
-      data: {
-        respondidaEm: new Date(),
-        condicaoPagamento: resposta.condicaoPagamento,
-        prazoDias: resposta.prazoDias,
-        descontoAvista: resposta.descontoAvista ?? null,
-        freteTipo: resposta.freteTipo,
-        freteValor: resposta.freteValor ?? null,
-        prazoEntregaDias: resposta.prazoEntregaDias,
-        valorTotal: paraBanco(valorTotal),
-      },
-    });
-  });
-
-  await registrarAuditoria({
-    usuarioId: ator.usuarioId,
-    ...requisicaoDe(ator),
-    entidade: 'cotacoes',
-    entidadeId: cotacaoId,
-    acao: 'RESPONDER',
-    valorNovo: { valorTotal: paraBanco(valorTotal), prazoDias: resposta.prazoDias },
-  });
-
-  return atualizada;
 }
 
 export async function recusarCotacao(ator: Ator, cotacaoId: string, motivo: string) {
@@ -670,6 +781,13 @@ export async function submeterAprovacao(ator: Ator, loteId: string) {
 
   const mapa = lote.mapas[0];
   if (!mapa) throw new ValidationError('Gere o mapa de cotacao antes de submeter a aprovacao.');
+  // lote que voltou para cotacao (correcao de proposta, renegociacao) tem mapa velho: o caminho
+  // e gerar de novo, e a mensagem diz isso em vez do nome tecnico da transicao recusada
+  if (lote.status === 'EM_COTACAO' || lote.status === 'EM_RENEGOCIACAO') {
+    throw new ConflictError(
+      'O mapa precisa ser gerado de novo com as cotacoes atuais. Abra "Mapa e savings", gere o mapa e depois submeta a alcada.',
+    );
+  }
   if (!lote.valorEstimado) throw new ValidationError('Lote sem valor apurado.');
 
   const faixas = await faixasDoBanco();
@@ -787,6 +905,17 @@ export async function decidirAprovacao(ator: Ator, loteId: string, entrada: Deci
       : entrada.motivo ?? 'Devolvido para renegociacao';
 
   await transicionarLote(ator, loteId, destino[entrada.decisao], motivoTransicao);
+
+  // devolvido: a bola volta para o comprador, que precisa saber sem ter de procurar o lote
+  if (entrada.decisao === 'DEVOLVIDO' && lote.compradorId) {
+    await notificar({
+      usuarioId: lote.compradorId,
+      titulo: `Lote ${lote.numero} devolvido para renegociacao`,
+      corpo: `Motivo do aprovador: ${motivoTransicao}`,
+      entidade: 'lotes',
+      entidadeId: loteId,
+    });
+  }
 
   if (destino[entrada.decisao] === 'APROVADO') {
     await db.lote.update({

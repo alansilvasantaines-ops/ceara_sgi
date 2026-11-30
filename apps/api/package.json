@@ -19,6 +19,7 @@
     "db:seed-teste-regua": "dotenv -e ../../.env -- tsx src/db/seed-teste-regua.ts",
     "smoke:regua": "dotenv -e ../../.env -- tsx src/db/smoke-regua.ts",
     "db:importar-rotas": "dotenv -e ../../.env -- tsx src/db/importar-rotas.ts",
+    "db:importar-painel-comercial": "dotenv -e ../../.env -- tsx src/db/importar-painel-comercial.ts",
     "smoke:f7": "dotenv -e ../../.env -- tsx src/db/smoke-f7.ts",
     "smoke:f8": "dotenv -e ../../.env -- tsx src/db/smoke-f8.ts",
     "smoke:f9": "dotenv -e ../../.env -- tsx src/db/smoke-f9.ts",

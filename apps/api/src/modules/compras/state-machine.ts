@@ -138,6 +138,31 @@ export function arrastoNoBoard(para: StatusLote): DecisaoDeArrasto {
   return { permitido: true, exige };
 }
 
+export type DecisaoDeCorrecao =
+  | { permitida: true; reabreCotacao: boolean }
+  | { permitida: false; motivo: string };
+
+/**
+ * Quando o comprador pode corrigir uma proposta ja registrada (erro de digitacao).
+ *
+ * Enquanto ninguem decidiu com base nos precos, corrigir e consertar o registro — e o valor
+ * anterior fica na auditoria, que e append-only. Se o mapa ja foi gerado, ele foi calculado
+ * com o numero errado: o lote volta para EM_COTACAO e o mapa tem de ser gerado de novo antes
+ * de seguir para aprovacao. Na aprovacao, o aprovador esta olhando para estes numeros; quem
+ * devolve e ele, para renegociacao, e dai a correcao volta a ser possivel.
+ */
+export function correcaoDeCotacao(status: StatusLote): DecisaoDeCorrecao {
+  if (status === 'EM_COTACAO') return { permitida: true, reabreCotacao: false };
+  if (status === 'MAPA_PRONTO' || status === 'EM_RENEGOCIACAO') return { permitida: true, reabreCotacao: true };
+  if (status === 'AGUARDANDO_APROVACAO') {
+    return {
+      permitida: false,
+      motivo: 'O lote esta na aprovacao. Peca ao aprovador para devolver para renegociacao e corrija em seguida.',
+    };
+  }
+  return { permitida: false, motivo: `Com o lote em ${status}, a proposta nao pode mais ser corrigida.` };
+}
+
 export interface ResultadoTransicao {
   de: StatusLote;
   para: StatusLote;

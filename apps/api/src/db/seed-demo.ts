@@ -19,6 +19,10 @@ const PESSOAS: Array<{ nome: string; email: string; perfis: string[] }> = [
   { nome: 'Gestor de Frota', email: 'gestor.frota@cearaalimentos.com.br', perfis: ['Gestor de Frota'] },
   { nome: 'Motorista Demonstracao', email: 'motorista@cearaalimentos.com.br', perfis: ['Motorista'] },
   { nome: 'Porteiro da Guarita', email: 'porteiro@cearaalimentos.com.br', perfis: ['Porteiro'] },
+  // pesquisa de mercado: quem coleta, quem valida a regiao e quem ve a rede (secao 15)
+  { nome: 'Promotor Comercial', email: 'promotor@cearaalimentos.com.br', perfis: ['Promotor Comercial'] },
+  { nome: 'Supervisor Comercial Baixada', email: 'supervisor.comercial@cearaalimentos.com.br', perfis: ['Supervisor Comercial'] },
+  { nome: 'Gestor Comercial', email: 'gestor.comercial@cearaalimentos.com.br', perfis: ['Gestor Comercial'] },
   // administra a governanca sem usar a conta do seed de producao, que tem senha propria
   { nome: 'Administrador de Demonstracao', email: 'admin.demo@cearaalimentos.com.br', perfis: ['Administrador'] },
   // Combinacoes que a matriz de conflitos sinaliza. Existem para provar que o SoD
@@ -95,6 +99,12 @@ async function main(): Promise<void> {
       update: {},
       create: { id: novoId(), ...i, statusHomologacao: 'HOMOLOGADO' },
     });
+  }
+
+  // a Baixada fica com o supervisor de demonstracao, se o painel comercial ja foi importado
+  const supervisor = await prisma.usuario.findUnique({ where: { email: 'supervisor.comercial@cearaalimentos.com.br' } });
+  if (supervisor) {
+    await prisma.regiaoComercial.updateMany({ where: { codigo: 'REGIAO-BAIXADA', supervisorId: null }, data: { supervisorId: supervisor.id } });
   }
 
   console.log(`Seed demo concluido. Senha de todos os usuarios de demonstracao: ${SENHA_DEMO}`);

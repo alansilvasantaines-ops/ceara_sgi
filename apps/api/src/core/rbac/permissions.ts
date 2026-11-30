@@ -70,6 +70,13 @@ export const PERMISSOES = [
   ['portaria', 'consultar', 'Consultar patio, historico e indicadores da portaria'],
   ['portaria', 'gerenciar', 'Cadastrar pontos de acesso, pessoas externas e lista restritiva'],
 
+  // comercial - pesquisa de mercado (M7)
+  ['pesquisa_preco', 'registrar', 'Registrar preco de concorrente com foto, nota fiscal ou PDF'],
+  ['pesquisa_preco', 'consultar', 'Consultar pesquisas de preco'],
+  ['pesquisa_preco', 'validar', 'Validar ou rejeitar pesquisas de preco das regioes que supervisiona'],
+  ['pesquisa_preco', 'gerenciar', 'Importar produtos e precos do painel comercial e designar supervisores'],
+  ['relatorio', 'comercial', 'Relatorio comparativo de precos por regiao'],
+
   // BI (M5)
   ['relatorio', 'operacional', 'Relatorios operacionais'],
   ['relatorio', 'gerencial', 'Relatorios gerenciais'],

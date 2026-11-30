@@ -11,6 +11,10 @@ import { NovaSolicitacao } from './modules/compras/NovaSolicitacao';
 import { Triagem } from './modules/compras/Triagem';
 import { DetalheLote } from './modules/compras/DetalheLote';
 import { FilaAprovacao } from './modules/compras/FilaAprovacao';
+import { Recebimento } from './modules/compras/Recebimento';
+import { RelatoriosCompras } from './modules/compras/RelatoriosCompras';
+import { PesquisaMercado } from './modules/comercial/PesquisaMercado';
+import { RelatorioPesquisaMercado } from './modules/comercial/RelatorioPesquisaMercado';
 import { LimiteDeErro } from './design-system/components/LimiteDeErro';
 import { PainelAlertas } from './modules/almoxarifado/PainelAlertas';
 import { PainelCco } from './modules/transporte/PainelCco';
@@ -66,6 +70,38 @@ export function App() {
               element={
                 <LimiteDeErro regiao="o painel de compras">
                   <PainelKanban />
+                </LimiteDeErro>
+              }
+            />
+            <Route
+              path="compras/recebimento"
+              element={
+                <LimiteDeErro regiao="o recebimento">
+                  <Recebimento />
+                </LimiteDeErro>
+              }
+            />
+            <Route
+              path="comercial/pesquisa-precos"
+              element={
+                <LimiteDeErro regiao="a pesquisa de mercado">
+                  <PesquisaMercado />
+                </LimiteDeErro>
+              }
+            />
+            <Route
+              path="comercial/pesquisa-precos/relatorio"
+              element={
+                <LimiteDeErro regiao="o comparativo de precos">
+                  <RelatorioPesquisaMercado />
+                </LimiteDeErro>
+              }
+            />
+            <Route
+              path="compras/relatorios"
+              element={
+                <LimiteDeErro regiao="os relatorios de compras">
+                  <RelatoriosCompras />
                 </LimiteDeErro>
               }
             />

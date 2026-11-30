@@ -39,6 +39,9 @@ export const PERMISSOES_VEDADAS_AO_ADMIN = [
   'inventario:gerenciar',
   // paga o que foi comprado
   'titulo:gerenciar',
+  // opera a pesquisa de mercado: quem coleta e quem valida respondem pelo preco (secao 15)
+  'pesquisa_preco:registrar',
+  'pesquisa_preco:validar',
 ] as const;
 
 export const PERFIL_ADMINISTRADOR = 'Administrador';

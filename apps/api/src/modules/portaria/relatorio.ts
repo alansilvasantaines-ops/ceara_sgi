@@ -155,6 +155,6 @@ export function memoriaDeCalculo(limitePermanenciaHoras: number): Record<string,
       'Hodometro de retorno menos hodometro de saida, com uma casa decimal. Movimento sem as duas leituras nao soma.',
     'Em aberto':
       `Movimento sem o evento de fechamento registrado. Acima de ${limitePermanenciaHoras}h costuma ser saida que ninguem ` +
-      'registrou, e nao veiculo ainda fora (secao 14.3).',
+      'registrou, e nao veiculo ainda fora (secao 15).',
   };
 }

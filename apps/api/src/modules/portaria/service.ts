@@ -114,7 +114,7 @@ export async function cadastrarPessoaExterna(ator: Ator, entrada: NovaPessoaExte
 }
 
 /**
- * Lista restritiva (secao 14.3). Bloqueio e ato administrativo com motivo e autor -
+ * Lista restritiva (secao 15). Bloqueio e ato administrativo com motivo e autor -
  * a guarita cumpre, nao decide, e por isso o desbloqueio tambem passa por aqui.
  */
 export async function bloquearPessoa(ator: Ator, pessoaId: string, motivo: string) {
@@ -665,7 +665,7 @@ export interface FiltrosDoPatio {
 }
 
 /**
- * Quem esta dentro agora e quais caminhoes estao na rua (secao 14.3).
+ * Quem esta dentro agora e quais caminhoes estao na rua (secao 15).
  *
  * E a tela que a guarita deixa aberta o dia inteiro: em emergencia, ela responde
  * quantas pessoas ha no site e quem sao.

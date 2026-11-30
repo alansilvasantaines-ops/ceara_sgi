@@ -7,44 +7,75 @@ import { moeda } from './tipos';
 import { itensDoLote, type Cotacao, type LoteDetalhado } from './lote';
 import { EvidenciasDaCotacao } from './EvidenciasDaCotacao';
 
+/** Estados do lote em que a proposta ainda pode ser corrigida — espelha `correcaoDeCotacao` da API. */
+export const STATUS_QUE_ACEITAM_CORRECAO = new Set(['EM_COTACAO', 'MAPA_PRONTO', 'EM_RENEGOCIACAO']);
+
+/** Decimal do banco ("1590.0000") para o que o comprador digita ("1590,00"). */
+function paraCampo(valor: string | null | undefined): string {
+  if (valor === null || valor === undefined || valor === '') return '';
+  const n = Number(valor);
+  return Number.isNaN(n) ? '' : String(n).replace('.', ',');
+}
+
 /**
- * Registro da proposta que o fornecedor mandou (secao 6.1.5).
+ * Registro da proposta que o fornecedor mandou (secao 6.1.5) — e sua correcao.
  *
- * Nao e edicao: o servidor recusa segunda resposta na mesma cotacao, porque
- * sobrescrever apagaria os precos originais. Proposta corrigida exige nova rodada.
- * A tela diz isso antes, para o comprador nao descobrir depois de digitar tudo.
+ * Em `corrigindo`, o formulario vem preenchido com a proposta registrada e exige o motivo.
+ * O servidor guarda a proposta anterior na auditoria; se o mapa ja existia, o lote volta
+ * para cotacao e o mapa precisa ser gerado de novo. A tela diz isso antes de salvar.
  */
 export function RegistrarProposta({
   lote,
   cotacao,
   aoConcluir,
+  corrigindo = false,
 }: {
   lote: LoteDetalhado;
   cotacao: Cotacao;
   aoConcluir: () => void;
+  corrigindo?: boolean;
 }) {
   const cliente = useQueryClient();
   const itens = itensDoLote(lote);
+  const registrados = corrigindo ? cotacao.itens : [];
 
-  const [precos, setPrecos] = useState<Record<string, string>>({});
-  const [condicaoPagamento, setCondicaoPagamento] = useState('30 dias');
-  const [prazoDias, setPrazoDias] = useState('30');
-  const [prazoEntregaDias, setPrazoEntregaDias] = useState('7');
-  const [freteTipo, setFreteTipo] = useState<'CIF' | 'FOB'>('CIF');
-  const [freteValor, setFreteValor] = useState('');
-  const [descontoAvista, setDescontoAvista] = useState('');
-  const [marcas, setMarcas] = useState<Record<string, string>>({});
+  const [precos, setPrecos] = useState<Record<string, string>>(() =>
+    Object.fromEntries(registrados.map((i) => [i.solicitacaoItemId, paraCampo(i.precoUnitario)])),
+  );
+  const [condicaoPagamento, setCondicaoPagamento] = useState(
+    (corrigindo && cotacao.condicaoPagamento) || '30 dias',
+  );
+  const [prazoDias, setPrazoDias] = useState(String(corrigindo ? (cotacao.prazoDias ?? 30) : 30));
+  const [prazoEntregaDias, setPrazoEntregaDias] = useState(
+    String(corrigindo ? (cotacao.prazoEntregaDias ?? 7) : 7),
+  );
+  const [freteTipo, setFreteTipo] = useState<'CIF' | 'FOB'>((corrigindo && cotacao.freteTipo) || 'CIF');
+  const [freteValor, setFreteValor] = useState(corrigindo ? paraCampo(cotacao.freteValor) : '');
+  const [descontoAvista, setDescontoAvista] = useState(corrigindo ? paraCampo(cotacao.descontoAvista) : '');
+  const [marcas, setMarcas] = useState<Record<string, string>>(() =>
+    Object.fromEntries(registrados.map((i) => [i.solicitacaoItemId, i.marcaOfertada ?? ''])),
+  );
+  const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
 
+  const reabreMapa = corrigindo && lote.status !== 'EM_COTACAO';
+
   const registrar = useMutation({
-    mutationFn: (corpo: unknown) => post(`/compras/cotacoes/${cotacao.id}/resposta`, corpo),
+    mutationFn: (corpo: unknown) =>
+      post(`/compras/cotacoes/${cotacao.id}/${corrigindo ? 'correcao' : 'resposta'}`, corpo),
     onSuccess: async () => {
       setErro(null);
       await cliente.invalidateQueries({ queryKey: ['compras', 'lote', lote.id] });
       aoConcluir();
     },
     onError: (falha) =>
-      setErro(falha instanceof ApiError ? falha.erro.mensagem : 'Falha ao registrar a proposta.'),
+      setErro(
+        falha instanceof ApiError
+          ? falha.erro.mensagem
+          : corrigindo
+            ? 'Falha ao corrigir a proposta.'
+            : 'Falha ao registrar a proposta.',
+      ),
   });
 
   const recusar = useMutation({
@@ -81,7 +112,13 @@ export function RegistrarProposta({
       return;
     }
 
+    if (corrigindo && motivo.trim().length < 5) {
+      setErro('Informe o motivo da correcao com ao menos 5 caracteres.');
+      return;
+    }
+
     registrar.mutate({
+      ...(corrigindo ? { motivo: motivo.trim() } : {}),
       condicaoPagamento,
       prazoDias: Number(prazoDias),
       prazoEntregaDias: Number(prazoEntregaDias),
@@ -95,10 +132,14 @@ export function RegistrarProposta({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-card border border-ceara-borda bg-white p-4">
       <div>
-        <p className="text-h3 text-ceara-texto">Proposta de {cotacao.fornecedor.razaoSocial}</p>
+        <p className="text-h3 text-ceara-texto">
+          {corrigindo ? 'Corrigir proposta de ' : 'Proposta de '}
+          {cotacao.fornecedor.razaoSocial}
+        </p>
         <p className="text-legenda italic text-ceara-texto2">
-          A proposta e registrada uma vez. Correcao do fornecedor exige nova rodada de cotacao — os precos
-          originais nao se apagam.
+          {corrigindo
+            ? 'Para erro de digitacao. A proposta anterior fica guardada na trilha de auditoria — nada se apaga.'
+            : 'Errou a digitacao depois de registrar? Use "Corrigir" na tabela, com o motivo.'}
         </p>
       </div>
 
@@ -211,6 +252,29 @@ export function RegistrarProposta({
 
       <EvidenciasDaCotacao cotacaoId={cotacao.id} loteId={lote.id} />
 
+      {corrigindo && (
+        <Campo
+          rotulo="Motivo da correcao"
+          htmlFor="motivo-correcao"
+          obrigatorio
+          ajuda={
+            reabreMapa
+              ? 'O mapa foi calculado com o valor antigo: o lote volta para cotacao e o mapa precisa ser gerado de novo.'
+              : 'Fica registrado na auditoria junto com a proposta anterior.'
+          }
+        >
+          <input
+            id="motivo-correcao"
+            required
+            minLength={5}
+            placeholder="Ex.: digitei 5,00 no lugar de 500,00"
+            className={classeControle()}
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+          />
+        </Campo>
+      )}
+
       <p className="text-corpo text-ceara-texto2">
         Total de face: <strong className="text-ceara-texto">{moeda((totalItens + frete - desconto).toFixed(2))}</strong>
         <span className="ml-2 text-legenda italic">
@@ -219,23 +283,25 @@ export function RegistrarProposta({
       </p>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variante="destrutivo"
-          tamanho="sm"
-          carregando={recusar.isPending}
-          onClick={() => {
-            const motivo = window.prompt('Motivo da recusa ou da nao resposta do fornecedor:');
-            if (motivo) recusar.mutate(motivo);
-          }}
-        >
-          Registrar recusa
-        </Button>
+        {!corrigindo && (
+          <Button
+            type="button"
+            variante="destrutivo"
+            tamanho="sm"
+            carregando={recusar.isPending}
+            onClick={() => {
+              const motivoRecusa = window.prompt('Motivo da recusa ou da nao resposta do fornecedor:');
+              if (motivoRecusa) recusar.mutate(motivoRecusa);
+            }}
+          >
+            Registrar recusa
+          </Button>
+        )}
         <Button type="button" variante="texto" tamanho="sm" onClick={aoConcluir}>
           Fechar
         </Button>
         <Button type="submit" tamanho="sm" carregando={registrar.isPending}>
-          Registrar proposta
+          {corrigindo ? 'Salvar correcao' : 'Registrar proposta'}
         </Button>
       </div>
     </form>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { InvalidTransitionError } from '../../core/errors/index.js';
 import {
   arrastoNoBoard,
+  correcaoDeCotacao,
   DESTINOS_COM_ATO_PROPRIO,
   PERMISSAO_POR_DESTINO,
   ehRetrocesso,
@@ -196,5 +197,34 @@ describe('arrasto no board', () => {
       (s) => !DESTINOS_COM_ATO_PROPRIO[s] && !PERMISSAO_POR_DESTINO[s],
     );
     expect(semClassificacao).toEqual([]);
+  });
+});
+
+describe('correcao de proposta ja registrada', () => {
+  it('em cotacao corrige sem mexer no estado do lote', () => {
+    expect(correcaoDeCotacao('EM_COTACAO')).toEqual({ permitida: true, reabreCotacao: false });
+  });
+
+  it('com mapa pronto ou em renegociacao corrige e reabre a cotacao, porque o mapa ficou velho', () => {
+    expect(correcaoDeCotacao('MAPA_PRONTO')).toEqual({ permitida: true, reabreCotacao: true });
+    expect(correcaoDeCotacao('EM_RENEGOCIACAO')).toEqual({ permitida: true, reabreCotacao: true });
+  });
+
+  it('o caminho de volta existe na maquina de estados para todo estado que reabre', () => {
+    for (const s of ['MAPA_PRONTO', 'EM_RENEGOCIACAO'] as StatusLote[]) {
+      expect(podeTransicionar(s, 'EM_COTACAO')).toBe(true);
+    }
+  });
+
+  it('na aprovacao recusa e diz o caminho: o aprovador devolve para renegociacao', () => {
+    const d = correcaoDeCotacao('AGUARDANDO_APROVACAO');
+    expect(d.permitida).toBe(false);
+    if (!d.permitida) expect(d.motivo).toMatch(/renegociacao/);
+  });
+
+  it('depois da aprovacao nada se corrige', () => {
+    for (const s of ['APROVADO', 'PEDIDO_EMITIDO', 'RECEBIDO', 'ENCERRADO', 'CANCELADO'] as StatusLote[]) {
+      expect(correcaoDeCotacao(s).permitida).toBe(false);
+    }
   });
 });

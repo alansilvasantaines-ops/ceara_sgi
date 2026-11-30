@@ -111,6 +111,7 @@ consequência direta de um risco mapeado e **não é negociável**:
 │  estoque mínimo · alerta │  ranking · histórico · PDI     │
 ├───────────────────────────────────────────────────────────┤
 │  M5 · BI / RELATÓRIOS ESTRATÉGICOS (transversal)          │
+│  M6 · PORTARIA           │  M7 · COMERCIAL (pesquisa)     │
 └───────────────────────────────────────────────────────────┘
 ```
 
@@ -308,7 +309,7 @@ Coupa (workflow com detecção de anomalia, gestão de performance de fornecedor
 | **6.1.2 Cadastro de fornecedores** | Dados fiscais, homologação com validade, documentos com vencimento, categorias fornecidas, condições padrão, score de performance, status (homologado / em análise / bloqueado) |
 | **6.1.3 Solicitação de compra ou de serviço** | Quem abre escolhe **o que precisa**: compra de material ou contratação de serviço. Não é rótulo — material entra no estoque e fecha com NF-e; serviço não entra no estoque e fecha com NFS-e municipal, que **não tem chave de acesso**. Demais campos: item (do catálogo), quantidade, UM, data-limite, centro de custo, criticidade P1–P4, origem da demanda, anexos. **Sem exclusão** — apenas cancelamento com motivo + notificação |
 | **6.1.4 Triagem e lote** | Comprador analisa em ≤4h úteis, valida especificação, devolve com motivo (SLA suspenso), agrupa por família/fornecedor |
-| **6.1.5 Cotação (RFQ)** | Envio por e-mail/WhatsApp. Registro obrigatório: preço unit., total, condição de pagamento, prazo em dias, desconto à vista, frete (CIF/FOB + valor), prazo de entrega. Registro de recusa/não resposta. **Toda proposta exige evidência anexada** — print, e-mail ou PDF do orçamento do fornecedor (parâmetro `compras.exigir_evidencia_cotacao`). Preço digitado sem comprovante é a palavra do comprador. *Link público do fornecedor: token gerado, portal ainda não construído* |
+| **6.1.5 Cotação (RFQ)** | Envio por e-mail/WhatsApp. Registro obrigatório: preço unit., total, condição de pagamento, prazo em dias, desconto à vista, frete (CIF/FOB + valor), prazo de entrega. Registro de recusa/não resposta. **Toda proposta exige evidência anexada** — print, e-mail ou PDF do orçamento do fornecedor (parâmetro `compras.exigir_evidencia_cotacao`). Preço digitado sem comprovante é a palavra do comprador. **Erro de digitação se corrige com motivo** até o mapa ir para aprovação; a proposta anterior fica na auditoria e, se o mapa já existia, o lote volta para cotação e o mapa é refeito (ADR 0002). *Link público do fornecedor: token gerado, portal ainda não construído* |
 | **6.1.6 Mapa de cotação** | Comparativo por **valor presente** (não valor de face). Fórmula: `VP = valor_liquido / (1 + taxa_mensal)^(prazo_dias/30)`. Taxa parametrizável. Ranking automático + recomendação. PDF vinculado ao lote |
 | **6.1.7 Aprovação por alçada** | Eletrônica, com identificação, data/hora, IP. Ações: aprovar · aprovar com ressalva · devolver para renegociação · reprovar (motivo obrigatório). Escalonamento automático por SLA vencido. **Mesa do aprovador**: fila do que espera decisão, com valor, faixa, SLA em horas úteis e o centro de custo onerado; ao selecionar o lote abre o **histórico de compras daquele centro de custo — a placa** (total pedido, em andamento, gasto do mês contra orçamento, série mensal, itens recorrentes e lista de compras). Lote que mistura centros tem o valor rateado pela quantidade de itens de cada solicitação, e a linha sai marcada como rateada |
 | **6.1.8 Pedido de compra** | Numerado, PDF com marca, envio ao fornecedor, confirmação de recebimento, **data prometida** (alimenta OTIF) |
@@ -870,6 +871,12 @@ Top 10 fornecedores por volume e por risco · Alertas críticos abertos.
 - Aging da fila e produtividade por comprador (esforço × valor × complexidade)
 - Scorecard de fornecedores com evolução trimestral
 
+**Compras (operacional — Compras › Relatórios)**
+- Fotografia da carteira em aberto: lotes e valor em aberto, lotes em atraso (SLA vencido, mesmo critério do painel) e percentual da carteira
+- Valor, quantidade e atraso por etapa, por criticidade e por comprador
+- Pedidos com entrega atrasada (data prometida ou reprogramada vencida e pedido não recebido)
+- Exportação XLSX: `lotes-atrasados`, `carteira-compras`, `pedidos-atrasados`. Lê só a carteira em aberto (o mesmo recorte do painel); histórico continua nas views da seção 10.3
+
 **Transporte**
 - Custo total de propriedade (TCO) por veículo e por km
 - Comparativo de consumo entre veículos da mesma família
@@ -1264,3 +1271,91 @@ como link assinado de sete dias, gerado na hora do despacho; o bucket segue fech
 apaga o evento: o que falhar volta como aviso na tela da guarita, com o botão de reemitir ao lado.
 O painel do pátio reimprime e reenvia a ficha de qualquer caminhão na rua — ficha perdida no caminho
 é caso comum, e a alternativa ao botão é o motorista voltar sem documento nenhum.
+
+---
+
+## 15. M7 · Comercial — Pesquisa de mercado
+
+O time comercial coleta o preço do concorrente no campo; o sistema compara com o **nosso preço
+praticado na mesma região** e o supervisor da região valida. A tela fica em **Pesquisa de mercado**
+e o relatório em **Comparativo de preços**.
+
+### 15.1 Formato escolhido
+
+Os apps de mercado se dividem em dois formatos:
+
+- **Coleta de campo de trade marketing** (Top Trade, maxPromotor, SPOT, IPDV 360). O promotor
+  registra o preço no PDV com foto feita no ato.
+- **Preço pela nota fiscal** (Menor Preço / Nota Paraná). O preço vem do documento fiscal emitido,
+  pesquisado por produto e localidade.
+
+O SGI usa os dois juntos: coleta de campo com evidência obrigatória, aceitando foto da gôndola, nota
+fiscal (foto, PDF ou XML) ou encarte em PDF. O comparativo é feito por região, porque é por região
+que o comercial é supervisionado e tem meta.
+
+### 15.2 Ciclo da pesquisa
+
+`PENDENTE_VINCULO → VINCULADA → VALIDADA`. De `PENDENTE_VINCULO` ou `VINCULADA` também se pode ir
+para `REJEITADA`, com motivo.
+
+- **Sem evidência não entra.** O backend recusa a pesquisa sem ao menos um arquivo. O arquivo é
+  gravado no storage antes da linha, e cada um leva seu hash.
+- **Vínculo.** Liga a pesquisa a um produto nosso, no cadastro importado do painel. Pode ser feito no
+  registro ou depois, por quem coletou ou por quem valida. Revincular é permitido até a validação.
+- **No vínculo o comparativo é congelado:**
+  - preço nosso;
+  - origem desse preço;
+  - diferença %.
+- **Validação.** Quem valida é o supervisor designado da região ou o Gestor Comercial. Validada e
+  rejeitada são estados finais: para corrigir, faz-se uma nova coleta.
+- **Segregação (`COLETA_X_VALIDACAO`).** Quem registrou não valida, nem sendo supervisor ou gestor. A
+  tentativa é auditada como `SOD_VIOLATION`.
+- Toda transição passa por `pesquisa-preco.ts::transicionarPesquisa`.
+
+### 15.3 Nosso preço e comparativo
+
+- **Origem dos dados.** `npm run db:importar-painel-comercial -- "<pasta>/_painel/dados.js" --aplicar`
+  lê o `dados.js` do Painel Comercial (relatório 322) como JSON, sem executar nada. A importação é
+  idempotente e nunca faz DELETE físico.
+- **Regiões.** Cada supervisão do painel vira uma região. As carteiras que não são de campo
+  (televendas, licitação, funcionários) entram inativas.
+- **Produtos.** O código vem do ERP, com unidade de venda, marca e departamento.
+- **Preço praticado** (`precos_referencia`) = valor vendido ÷ quantidade vendida, por produto e por
+  mês, calculado por região e para a rede inteira. São importados os dois últimos meses.
+- **Preço comparado.** Usa o preço da região no mês da coleta ou no último mês anterior com venda. Se
+  a região não vendeu o produto, usa a média da rede. Nunca usa mês posterior à coleta.
+- **Conversão de unidade.** O preço coletado é dividido pela quantidade referente, isto é, quantas
+  unidades de venda nossas aquele preço cobre: fardo de 12 = 12; pacote de 500 g contra KG = 0,5.
+- **Diferença %** = (concorrente − nosso) ÷ nosso × 100. Negativa quer dizer que estamos mais caros.
+  Entre −5% e +5% conta como "em linha".
+
+### 15.4 Relatório comparativo
+
+O relatório está em `GET /comercial/relatorio` e exporta para XLSX. Mostra:
+
+- **Indicadores:** pesquisas comparadas, diferença média, % em que estamos mais caros e fila de
+  validação.
+- **Por região:** diferença média, índice de preço (concorrente ÷ nosso × 100), e contagem de mais
+  caros, em linha e mais baratos.
+- **"Onde estamos mais caros":** do maior gap para o menor.
+- **Matriz produto × região** e **comparativo por concorrente**.
+
+O recorte entra no relatório e na planilha:
+
+- período;
+- região;
+- "somente validadas" (o padrão é vinculadas + validadas).
+
+Rejeitadas nunca entram. O relatório lê no máximo 5.000 pesquisas e avisa quando o recorte passa
+disso.
+
+### 15.5 Perfis e escopo
+
+| Perfil | Permissões | Vê |
+|---|---|---|
+| Promotor Comercial | `pesquisa_preco:registrar`, `:consultar` | só o que coletou |
+| Supervisor Comercial | `+ :validar`, `relatorio:comercial` | regiões que supervisiona e o que coletou |
+| Gestor Comercial | `:consultar`, `:validar`, `:gerenciar`, `relatorio:comercial` | todas as regiões; designa supervisor por região |
+
+`pesquisa_preco:registrar` e `:validar` ficam vedadas ao Administrador. O Auditor tem leitura da
+rede inteira.

@@ -81,6 +81,11 @@ export const respostaCotacaoSchema = z.object({
     .min(1, 'Informe o preco de ao menos um item.'),
 });
 
+/** Correcao de proposta ja registrada: os mesmos campos, mais o motivo que vai para a auditoria. */
+export const correcaoCotacaoSchema = respostaCotacaoSchema.extend({
+  motivo: z.string().trim().min(5, 'Informe o motivo da correcao com ao menos 5 caracteres.'),
+});
+
 /** Evidencia da cotacao: print, e-mail ou PDF do orcamento (secao 6.1.5). */
 export const evidenciaCotacaoSchema = z.object({
   conteudoBase64: z.string().min(16, 'Envie o arquivo da evidencia.'),
