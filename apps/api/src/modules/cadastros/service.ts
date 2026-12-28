@@ -1,4 +1,5 @@
-import { db, prisma } from '../../core/db.js';
+import { z } from 'zod';
+import { db, novoId, prisma } from '../../core/db.js';
 import { registrarAuditoria } from '../../core/audit/index.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import type { Ator } from '../compras/service.js';
@@ -17,7 +18,8 @@ export type RecursoCadastro =
   | 'fornecedor'
   | 'almoxarifado'
   | 'rota'
-  | 'colaborador';
+  | 'colaborador'
+  | 'unidade';
 
 interface Config {
   entidade: string;
@@ -33,7 +35,20 @@ interface Config {
    * aceita "8": sem a conversao a edicao morre no banco, e nao na validacao.
    */
   inteiros?: string[];
+  /** validacao e normalizacao dos campos editados; sem ela o valor segue como veio */
+  esquema?: z.ZodTypeAny;
 }
+
+const camposDaUnidade = z.object({
+  nome: z.string().trim().min(3, 'Informe o nome com ao menos 3 caracteres.'),
+  cidade: z.string().trim().min(2, 'Informe a cidade.'),
+  uf: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Informe a UF com 2 letras.'),
+});
+
+/** O codigo so entra na criacao: seed e importacoes localizam a unidade por ele. */
+export const novaUnidadeSchema = camposDaUnidade.extend({
+  codigo: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{2,20}$/, 'Use de 2 a 20 letras, numeros, hifen ou sublinhado.'),
+});
 
 const CONFIG: Record<RecursoCadastro, Config> = {
   veiculo: {
@@ -150,6 +165,40 @@ const CONFIG: Record<RecursoCadastro, Config> = {
       return saldo ? `Ha saldo em estoque, por exemplo o item ${saldo.item.codigo}.` : null;
     },
   },
+  unidade: {
+    entidade: 'unidades',
+    editaveis: ['nome', 'cidade', 'uf'],
+    esquema: camposDaUnidade.partial(),
+    inativo: { ativo: false },
+    ativo: { ativo: true },
+    emUso: async (id) => {
+      const daUnidade = { unidadeId: id, deletedAt: null };
+      const contagens = await Promise.all([
+        // lotacao ou alcance: escopo com unidade morta vira acesso que some sem explicacao (5.6)
+        prisma.usuario.count({
+          where: {
+            ativo: true,
+            deletedAt: null,
+            OR: [{ unidadeId: id }, { perfis: { some: { escopo: { path: ['unidades'], array_contains: [id] } } } }],
+          },
+        }),
+        prisma.veiculo.count({ where: { ...daUnidade, status: { in: ['ATIVO', 'MANUTENCAO'] } } }),
+        prisma.motorista.count({ where: { ...daUnidade, status: { not: 'INATIVO' } } }),
+        prisma.colaborador.count({ where: { ...daUnidade, status: { not: 'DESLIGADO' } } }),
+        prisma.almoxarifado.count({ where: { ...daUnidade, ativo: true } }),
+        prisma.tanque.count({ where: { ...daUnidade, ativo: true } }),
+        prisma.rota.count({ where: { ...daUnidade, ativo: true } }),
+        prisma.solicitacao.count({ where: { ...daUnidade, status: { notIn: ['ATENDIDA', 'CANCELADA'] } } }),
+        prisma.lote.count({ where: { ...daUnidade, status: { notIn: ['ENCERRADO', 'CANCELADO'] } } }),
+      ]);
+      const nomes = [
+        'usuarios', 'veiculos', 'motoristas', 'colaboradores', 'almoxarifados', 'tanques', 'rotas',
+        'solicitacoes em aberto', 'lotes em aberto',
+      ];
+      const vinculos = nomes.flatMap((nome, i) => (contagens[i] ? [`${nome} (${contagens[i]})`] : []));
+      return vinculos.length ? `A unidade ainda tem: ${vinculos.join(', ')}.` : null;
+    },
+  },
 };
 
 /** Acesso tipado ao delegate do Prisma correspondente ao recurso. */
@@ -162,6 +211,7 @@ const delegate = (recurso: RecursoCadastro) => {
     case 'almoxarifado': return db.almoxarifado;
     case 'rota': return db.rota;
     case 'colaborador': return db.colaborador;
+    case 'unidade': return db.unidade;
   }
 };
 
@@ -174,6 +224,7 @@ const somenteLeitura = (recurso: RecursoCadastro) => {
     case 'almoxarifado': return prisma.almoxarifado;
     case 'rota': return prisma.rota;
     case 'colaborador': return prisma.colaborador;
+    case 'unidade': return prisma.unidade;
   }
 };
 
@@ -222,11 +273,13 @@ export async function editar(
   const atual = await buscar(ator, recurso, id);
 
   // so os campos declarados como editaveis; o resto e descartado em silencio
-  const permitidas = Object.fromEntries(
+  const informadas = Object.fromEntries(
     Object.entries(alteracoes)
       .filter(([campo]) => config.editaveis.includes(campo))
       .map(([campo, valor]) => [campo, config.inteiros?.includes(campo) ? paraInteiro(campo, valor) : valor]),
   );
+
+  const permitidas = (config.esquema?.parse(informadas) ?? informadas) as Record<string, unknown>;
 
   if (Object.keys(permitidas).length === 0) {
     throw new ValidationError('Nenhum campo editavel foi informado.');
@@ -335,6 +388,20 @@ export async function reativar(ator: Ator, recurso: RecursoCadastro, id: string,
   });
 
   return reativado;
+}
+
+export async function criarUnidade(ator: Ator, dados: z.infer<typeof novaUnidadeSchema>) {
+  const unidade = await prisma.unidade.create({ data: { id: novoId(), ...dados, createdBy: ator.usuarioId } });
+  await registrarAuditoria({
+    usuarioId: ator.usuarioId,
+    ip: ator.ip ?? null,
+    userAgent: ator.userAgent ?? null,
+    entidade: 'unidades',
+    entidadeId: unidade.id,
+    acao: 'CRIAR',
+    valorNovo: dados,
+  });
+  return unidade;
 }
 
 export const camposEditaveis = (recurso: RecursoCadastro): string[] => [...CONFIG[recurso].editaveis];

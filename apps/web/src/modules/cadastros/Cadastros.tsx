@@ -5,7 +5,7 @@ import { PaginaCadastro } from './PaginaCadastro';
 import { Colaboradores } from './Colaboradores';
 import { CADASTROS, type ChaveCadastro } from './definicoes';
 
-const ORDEM: ChaveCadastro[] = ['veiculos', 'motoristas', 'rotas', 'itens', 'fornecedores', 'almoxarifados'];
+const ORDEM: ChaveCadastro[] = ['veiculos', 'motoristas', 'rotas', 'itens', 'fornecedores', 'almoxarifados', 'unidades'];
 
 /**
  * Colaboradores nao cabe no formato generico dos demais cadastros, e por isso tem tela

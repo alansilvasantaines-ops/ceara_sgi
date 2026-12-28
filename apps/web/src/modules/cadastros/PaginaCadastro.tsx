@@ -46,6 +46,8 @@ export function PaginaCadastro({ definicao }: { definicao: DefinicaoCadastro<Reg
     setPendencia(null);
     setErroServidor(null);
     void cliente.invalidateQueries({ queryKey: [definicao.chaveQuery] });
+    // as listas de selecao dos outros formularios ficam 5 min em cache
+    void cliente.invalidateQueries({ queryKey: ['referencia'] });
   };
 
   const aoFalhar = (e: unknown) =>

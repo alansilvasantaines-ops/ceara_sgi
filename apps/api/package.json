@@ -33,6 +33,7 @@
     "smoke:pessoas": "dotenv -e ../../.env -- tsx src/db/smoke-pessoas-painel.ts",
     "smoke:rel-abastecimento": "dotenv -e ../../.env -- tsx src/db/smoke-relatorio-abastecimento.ts",
     "smoke:entrada-xml": "dotenv -e ../../.env -- tsx src/db/smoke-entrada-xml.ts",
+    "smoke:unidades": "dotenv -e ../../.env -- tsx src/db/smoke-unidades.ts",
     "smoke:perfis": "dotenv -e ../../.env -- tsx src/db/smoke-perfis.ts"
   },
   "prisma": {
