@@ -340,5 +340,49 @@ export const rotas: DefinicaoCadastro<Registro> = {
   ],
 };
 
-export const CADASTROS = { veiculos, motoristas, itens, fornecedores, almoxarifados, rotas } as const;
+// ---------------------------------------------------------------- unidades
+
+const UFS = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA',
+  'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+];
+
+export const unidades: DefinicaoCadastro<Registro> = {
+  titulo: 'Unidades',
+  descricao: 'Matriz e filiais. Todo registro do sistema nasce na unidade em operacao.',
+  recurso: '/cadastros/unidades',
+  chaveQuery: 'cadastro-unidades',
+  permissaoLer: 'unidade:listar',
+  permissaoCriar: 'unidade:gerenciar',
+  permissaoEditar: 'unidade:gerenciar',
+  naoEditaveis: ['codigo'],
+  avisoInativacao:
+    'A unidade deixa de aparecer no login e nos formularios. A inativacao e recusada se ainda houver usuario, frota, estoque ou compra em aberto nela.',
+  vazio: { titulo: 'Nenhuma unidade encontrada', descricao: 'Cadastre a matriz e as filiais da operacao.' },
+  colunas: [
+    { chave: 'codigo', rotulo: 'Codigo', render: (r) => <span className="font-mono">{String(r.codigo)}</span> },
+    { chave: 'nome', rotulo: 'Nome' },
+    { chave: 'cidade', rotulo: 'Cidade' },
+    { chave: 'uf', rotulo: 'UF' },
+  ],
+  campos: [
+    {
+      nome: 'codigo', rotulo: 'Codigo', tipo: 'texto', obrigatorio: true, placeholder: 'FILIAL-01',
+      ajuda: 'Nao muda depois do cadastro.',
+      transformar: (v) => v.toUpperCase(),
+      validar: (v) => (/^[A-Z0-9_-]{2,20}$/i.test(v) ? null : 'Use de 2 a 20 letras, numeros, hifen ou sublinhado.'),
+    },
+    {
+      nome: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true,
+      validar: (v) => (v.length >= 3 ? null : 'Informe o nome com ao menos 3 caracteres.'),
+    },
+    {
+      nome: 'cidade', rotulo: 'Cidade', tipo: 'texto', obrigatorio: true,
+      validar: (v) => (v.length >= 2 ? null : 'Informe a cidade.'),
+    },
+    { nome: 'uf', rotulo: 'UF', tipo: 'selecao', obrigatorio: true, opcoes: UFS.map((uf) => ({ valor: uf, rotulo: uf })) },
+  ],
+};
+
+export const CADASTROS = { veiculos, motoristas, itens, fornecedores, almoxarifados, rotas, unidades } as const;
 export type ChaveCadastro = keyof typeof CADASTROS;

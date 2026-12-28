@@ -389,6 +389,10 @@ model Unidade {
   createdBy String?   @map("created_by")
   updatedBy String?   @map("updated_by")
 
+  inativadoEm      DateTime? @map("inativado_em") @db.Timestamptz(3)
+  inativadoPor     String?   @map("inativado_por")
+  motivoInativacao String?   @map("motivo_inativacao")
+
   usuarios      Usuario[]
   centrosCusto  CentroCusto[]
   almoxarifados Almoxarifado[]

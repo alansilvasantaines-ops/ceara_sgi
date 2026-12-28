@@ -287,6 +287,11 @@ A operação acontece em **várias unidades**. A unidade não é um dado decorat
 6. **Um lote não mistura unidades.** Alçada, pedido e rateio de custo são por unidade.
 7. **Todo relatório aceita filtro por unidade** e devolve, junto do número, quais unidades foram
    consideradas — ao lado da memória de cálculo (seção 10.3).
+8. **As unidades são cadastradas em `Cadastros → Unidades`** (código, nome, cidade, UF): ver exige
+   `unidade:listar`; criar, editar e inativar, `unidade:gerenciar`. O **código não muda depois de
+   criado** — seed e importações localizam a unidade por ele. Nunca se exclui: **inativa com motivo**,
+   e a inativação é recusada enquanto houver usuário (lotado ou com alcance), veículo, motorista,
+   colaborador, almoxarifado, tanque ou rota ativos, ou solicitação e lote em aberto.
 
 **Um lote não mistura material e serviço**, pelo mesmo motivo que não mistura unidades: o lote vira um pedido, e um pedido fecha com um documento fiscal. Misturar obrigaria dois documentos no mesmo pedido, e o three-way match não teria contra o que conferir.
 

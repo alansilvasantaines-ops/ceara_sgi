@@ -47,7 +47,7 @@ const MENU: ItemMenu[] = [
     para: '/cadastros',
     rotulo: 'Cadastros',
     Icone: BookMarked,
-    qualquerPermissao: ['veiculo:gerenciar', 'motorista:gerenciar', 'solicitacao:consultar', 'estoque:consultar'],
+    qualquerPermissao: ['veiculo:gerenciar', 'motorista:gerenciar', 'solicitacao:consultar', 'estoque:consultar', 'unidade:listar'],
   },
   { para: '/governanca', rotulo: 'Governanca', Icone: ShieldCheck, permissao: 'perfil:listar' },
 ];
